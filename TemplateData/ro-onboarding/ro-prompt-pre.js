@@ -681,7 +681,7 @@ mergeInto(LibraryManager.library, {
     var fade = document.createElement("div");
     fade.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483000;opacity:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;cursor:pointer;-webkit-tap-highlight-color:transparent";
     var logo = document.createElement("img"); logo.alt = "";
-    logo.style.cssText = "width:min(78vw,420px);max-height:56vh;object-fit:contain;opacity:0;transform:scale(.96);transition:opacity 1.4s ease,transform 3.5s ease-out;pointer-events:none";
+    logo.style.cssText = "width:min(78vw,420px);max-height:56vh;object-fit:contain;opacity:0;transform:scale(.96);transition:opacity 1.8s ease,transform 3.5s ease-out;pointer-events:none";
     // 글자 = 그림(2026-11-28 사용자 "터치 투 스크린 이미지로 판타지스럽게" — 시안 A 금속 글자, Concept/ui/touch_screen, 768x88). 그림이 안 오면 alt 글이 보인다
     var touch = document.createElement("img"); touch.alt = "TOUCH TO SCREEN"; touch.src = "TemplateData/ro-onboarding/touch_screen.webp";
     touch.style.cssText = "width:min(72vw,384px);height:auto;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:900;font-size:18px;letter-spacing:.2em;color:#FFE7A0;opacity:0;pointer-events:none";
@@ -693,8 +693,10 @@ mergeInto(LibraryManager.library, {
     var ready = false, left = false;
     var go = function () {
       if (go.done) return; go.done = true;
-      void logo.offsetWidth; bg.style.opacity = "1"; logo.style.opacity = "1"; logo.style.transform = "scale(1)";
-      setTimeout(function () { if (!left) { touch.style.animation = "roTouchBlink 1.6s ease-in-out infinite"; ready = true; } }, 1500);   // 로고가 다 뜬 뒤 글자·누름
+      // 차례(2026-11-28 사용자 "배경 이미지 나오고 그다음 와우나로크 로고가 스르륵 등장하고 그다음 터치 투 스크린") — 배경 1.4초 → 1.2초 뒤 로고 1.8초 → 다 뜬 뒤(3.3초) 글자·누름
+      void logo.offsetWidth; bg.style.opacity = "1";
+      setTimeout(function () { if (left) return; logo.style.opacity = "1"; logo.style.transform = "scale(1)"; }, 1200);
+      setTimeout(function () { if (!left) { touch.style.animation = "roTouchBlink 1.6s ease-in-out infinite"; ready = true; } }, 3300);
     };
     var leave = function (e) {
       if (!ready || left) return; left = true;
