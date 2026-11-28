@@ -647,6 +647,7 @@ mergeInto(LibraryManager.library, {
   // 유령 프롤로그 웹 훅(2026-11-26 사용자 "계정보다 플레이 먼저 해 보게", .claude/plan_ghost_intro.md) — 첫 방문인지는 index(ro-pre-load)가 한 번 정해
   //   window.__roGhost 에 두고(저장된 이름·로그인 유지 열쇠·ro_ghost_done 이 모두 없음, 주소 ?ghost=1 강제 / ?ghost=0 끔), C# 는 같은 답을 읽기만 한다(두 쪽 판단이 엇갈리지 않게).
   //   C# 순서: 부트 뒤 RoGhostIntroWanted() == 1 이면 로그인 카드 대신 혼자 장면 → 장면이 그려지면 RoGhostIntroReady() → 천사·화이트아웃 끝에 RoGhostIntroDone() = 생성 흐름(종족 선택부터).
+  RoGhostPending: function () { return window.__roGhost ? 1 : 0; },   // 부트가 덜 급한 받기를 붙잡을지만 본다 — __roGhostAsked 를 안 건드려 '이미 계정이 있어요'가 그대로(웹 세션 2026-11-28)
   RoGhostIntroWanted: function () { window.__roGhostAsked = 1; return window.__roGhost ? (window.__roGhostKind || 1) : 0; },   // 1 첫 방문 · 2 주소 강제 · 3 신규 버튼으로 새로 연 페이지(index ro-pre-load 가 정함)
   // 로그아웃 뒤 '신규 유저 만들기'(QA v0.1.207 갇힘) — 이번 탭만 표시를 남기고 새로 연다. index ro-pre-load 가 읽고 지운다(__roGhostKind 3)
   RoGhostReloadNew__deps: ["RoReload"],
@@ -659,7 +660,7 @@ mergeInto(LibraryManager.library, {
     var lc = document.getElementById("unity-loading-container"); if (lc) lc.style.display = "none";
     // 첫 로딩 화면(얼굴 로고 + 바, ro-pre-tail.js openGhost)이면 로고·바를 먼저 지워 검은 화면 → 잠깐 뒤 검은 판이 천천히 투명해진다(2026-11-26 사용자 "검은 화면에서 게임 화면이 스르륵")
     var gl = window.__roGhostLoad; window.__roGhostLoad = null;
-    if (gl && gl.el && gl.el.isConnected) {
+    if (gl && gl.el && gl.el.isConnected) { gl.el.__roReady = 1;   // 로딩바가 아직 안 나왔으면 이제 안 나온다(ro-pre-tail.js 차례)
       var el = gl.el, inner = el.querySelector(".rgl-in"), link = el.querySelector(".rgl-login");
       if (inner) inner.style.opacity = "0";
       if (link) link.remove();
@@ -4296,19 +4297,34 @@ mergeInto(LibraryManager.library, {
     var el = document.createElement("div"); el.id = "ro-ghost-load";
     el.style.cssText = "position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:1;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
     el.innerHTML = "<div class='rgl-in' style='display:flex;flex-direction:column;align-items:center;gap:18px;transition:opacity .45s ease'>" +
-      (logo && logo.src ? "<img alt='' src='" + logo.src + "' style='width:min(18.4vw,101px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges'>" : "") +
-      "<div style='box-sizing:border-box;width:min(56vw,220px);height:12px;padding:2px;border:2px solid #C9963F;border-radius:99px;background:#291a0f'>" +
-      "<div class='rgl-fill' style='height:100%;width:0;border-radius:99px;background:linear-gradient(#ffe38c,#f2b540);transition:width .25s linear'></div></div></div>" +
-      "<button type='button' class='rgl-login' style='position:absolute;left:50%;bottom:max(7vh,env(safe-area-inset-bottom));transform:translateX(-50%);background:none;border:0;padding:10px 14px;color:#EBDDBC;opacity:.55;font-size:13px;cursor:pointer;white-space:nowrap;transition:opacity .3s'>이미 계정이 있어요 ›</button>";
+      (logo && logo.src ? "<img class='rgl-logo' alt='' src='" + logo.src + "' style='width:min(18.4vw,101px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0;transform:scale(.9);filter:drop-shadow(0 0 0 rgba(90,170,255,0));transition:opacity 2s ease,transform 6s cubic-bezier(.2,.6,.2,1),filter 3s ease 1s'>" : "") +
+      "<div class='rgl-bar' style='box-sizing:border-box;width:min(56vw,220px);height:12px;padding:2px;border:2px solid #C9963F;border-radius:99px;background:#291a0f;opacity:0;transition:opacity 1s ease'>" +
+      "<div class='rgl-fill' style='height:100%;width:0;border-radius:99px;background:linear-gradient(#ffe38c,#f2b540)'></div></div></div>" +
+      "<button type='button' class='rgl-login' style='position:absolute;left:50%;bottom:max(7vh,env(safe-area-inset-bottom));transform:translateX(-50%);background:none;border:0;padding:10px 14px;color:#EBDDBC;opacity:0;font-size:13px;cursor:pointer;white-space:nowrap;transition:opacity .3s;pointer-events:none'>이미 계정이 있어요 ›</button>";
     document.body.appendChild(el);
     // 템플릿 로딩 칸(같은 로고 + 흰 막대)은 이 판 아래에 그대로 남아 있다가 판이 투명해질 때 게임 위로 드러난다(예전엔 #ro-entry-overlay 가 생기면 숨었다) → 지금 숨긴다
     var tpl = document.getElementById("unity-loading-bar"); if (tpl) tpl.style.display = "none";
-    var fill = el.querySelector(".rgl-fill"), link = el.querySelector(".rgl-login"), mapP = -1;
+    var fill = el.querySelector(".rgl-fill"), link = el.querySelector(".rgl-login"), img = el.querySelector(".rgl-logo"), barEl = el.querySelector(".rgl-bar"), mapP = -1;
     window.__roGhostLoad = { el: el, map: function (p) { mapP = Math.max(mapP, Math.min(1, p)); } };
+    // 차례(2026-11-28 사용자 "파란 얼굴 캐릭터가 검은 화면에서 스르륵 등장하고(1초) 그다음 2초간 gif 애니, 그다음 로딩바") —
+    //   로고 그림이 오면(늦어도 주소 연 뒤 1.5초) 1초 동안 나타남 → 2초 로고만 → 로딩바·'이미 계정이 있어요'. 받기·엔진 시작은 그동안 뒤에서 그대로 간다.
+    //   로딩바는 나오는 순간 이미 찬 만큼으로 나온다. 그 전에 장면이 준비되면(RoGhostIntroReady) 로딩바 없이 바로 걷힌다
+    // 2026-11-28 사용자 "접속 첫 화면을 조금 더 느긋하게 — 로딩 받는 동안 지루하지 않게(사실은 접속부터 받는 중)" → 1.8초에 걸쳐 나타나며 6초 동안 천천히 다가오고 푸른 빛이 번진다, 로딩바는 5초 뒤
+    //   2026-11-28 사용자 정확한 차례: 검은 화면 1초 → 로고가 2초 동안 스르륵 밝아짐(GIF 는 계속 돔) → 그 뒤 로딩바(1초에 걸쳐 나와 6초에 다 보임) — 시간은 주소 연 순간부터
+    var k_BlackFor = 1000, k_BarAfter = 4000, fadeAt = 0, barShown = false;
+    var fadeNow = function () { if (fadeAt || !el.isConnected) return; fadeAt = performance.now(); if (img) { img.style.opacity = "1"; img.style.transform = "scale(1)"; img.style.filter = "drop-shadow(0 0 14px rgba(90,170,255,.45))"; } };
+    var startFade = function () { setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(fadeNow); }); }, Math.max(0, k_BlackFor - performance.now())); };   // 투명한 첫 모습이 한 번 그려진 뒤 바꿔야 스르륵 된다
+    if (img) { if (img.complete && img.naturalWidth) startFade(); else { img.onload = startFade; setTimeout(startFade, 1200); } }   // 그림이 늦으면 1.2초 뒤엔 그냥 차례를 시작
+    else startFade();
     var t = setInterval(function () {
       if (!el.isConnected) { clearInterval(t); return; }
       var p = mapP >= 0 ? 0.6 + 0.4 * mapP : 0.6 * Math.min(1, window.__roLoadPct || 0);
-      fill.style.width = (p * 100).toFixed(1) + "%";
+      if (!barShown && fadeAt && performance.now() - fadeAt >= k_BarAfter && !el.__roReady) {
+        barShown = true; fill.style.width = (p * 100).toFixed(1) + "%"; fill.style.transition = "width .25s linear";
+        barEl.style.opacity = "1";
+        if (link.isConnected && !window.__roGhostAsked) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }
+      }
+      if (barShown) fill.style.width = (p * 100).toFixed(1) + "%";
       if (window.__roGhostAsked && link.isConnected) { link.style.opacity = "0"; link.disabled = true; setTimeout(function () { link.remove(); }, 300); }
     }, 100);
     // 기존 사용자 — 유령 프롤로그를 끄고 로그인 카드(이름·비밀번호)로. C# 는 첫 방문 카드를 열려다 떠 있는 이 카드를 그대로 쓴다(RoLoginOpen keepPre)
