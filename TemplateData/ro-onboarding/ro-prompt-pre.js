@@ -647,6 +647,14 @@ mergeInto(LibraryManager.library, {
   // 유령 프롤로그 웹 훅(2026-11-26 사용자 "계정보다 플레이 먼저 해 보게", .claude/plan_ghost_intro.md) — 첫 방문인지는 index(ro-pre-load)가 한 번 정해
   //   window.__roGhost 에 두고(저장된 이름·로그인 유지 열쇠·ro_ghost_done 이 모두 없음, 주소 ?ghost=1 강제 / ?ghost=0 끔), C# 는 같은 답을 읽기만 한다(두 쪽 판단이 엇갈리지 않게).
   //   C# 순서: 부트 뒤 RoGhostIntroWanted() == 1 이면 로그인 카드 대신 혼자 장면 → 장면이 그려지면 RoGhostIntroReady() → 천사·화이트아웃 끝에 RoGhostIntroDone() = 생성 흐름(종족 선택부터).
+  // 입구 파일(점검·정문·PC 허용)을 index ro-pre-load 가 먼저 받아 둔 답 — "" 없음 · "P" 받는 중 · "코드\n본문". 끝난 답은 한 번 읽으면 지운다(다시 확인은 새로 묻게, 웹 세션 2026-11-28)
+  RoEntryEarly: function (f) {
+    var E = window.__roEntry, k = UTF8ToString(f), v = E ? E[k] : undefined, s = "";
+    if (v === 0) s = "P"; else if (typeof v === "string") { s = v; delete E[k]; } else if (v === -1) delete E[k];
+    var size = lengthBytesUTF8(s) + 1, buf = _malloc(size);
+    stringToUTF8(s, buf, size);
+    return buf;
+  },
   RoGhostPending: function () { return window.__roGhost ? 1 : 0; },   // 부트가 덜 급한 받기를 붙잡을지만 본다 — __roGhostAsked 를 안 건드려 '이미 계정이 있어요'가 그대로(웹 세션 2026-11-28)
   RoGhostIntroWanted: function () { window.__roGhostAsked = 1; return window.__roGhost ? (window.__roGhostKind || 1) : 0; },   // 1 첫 방문 · 2 주소 강제 · 3 신규 버튼으로 새로 연 페이지(index ro-pre-load 가 정함)
   // 로그아웃 뒤 '신규 유저 만들기'(QA v0.1.207 갇힘) — 이번 탭만 표시를 남기고 새로 연다. index ro-pre-load 가 읽고 지운다(__roGhostKind 3)
