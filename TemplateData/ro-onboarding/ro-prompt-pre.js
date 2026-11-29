@@ -4369,12 +4369,13 @@ mergeInto(LibraryManager.library, {
       if (e && e.target && e.target === link) return;   // '이미 계정이 있어요'는 그쪽 길
       window.__roGhostTouched = 1;
       try {
+        // 유니티가 이미 소리 장치를 만들었으면 그것을 깨우고(두 번째 장치를 만들면 아이폰에서 소리 세션을 다툼 — 사운드 세션), 아직이면 미리 만들어 넘긴다.
+        //   WEBAudio 는 엔진 안쪽 변수라 페이지에서 안 보일 수 있어 사운드 세션이 내놓는 window.__roUnityAudioCtx 도 보고, 엔진이 이미 돌면(__roGhostAsked) 새로 만들지 않는다(유니티가 이 누름에 스스로 resume)
         var C = window.AudioContext || window.webkitAudioContext;
-        if (C && !window.__roPrimedCtx) {
-          var ac = window.__roPrimedCtx = new C();
-          if (ac.resume) ac.resume();
-          var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0);   // 아이폰 깨우기 — 그 장치 레이트 그대로
-        }
+        var U = (typeof WEBAudio !== "undefined" && WEBAudio.audioContext) || window.__roUnityAudioCtx || null;
+        var wake = function (ac) { if (ac.state !== "running" && ac.resume) ac.resume(); var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0); };   // 아이폰 깨우기 — 그 장치 레이트 그대로
+        if (U) wake(U);
+        else if (C && !window.__roPrimedCtx && !window.__roGhostAsked) wake(window.__roPrimedCtx = new C());
       } catch (_) {}
       if (touchEl) { touchEl.style.animation = "none"; touchEl.style.opacity = "0"; }
     };
