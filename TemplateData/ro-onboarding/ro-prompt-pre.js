@@ -3901,7 +3901,8 @@ mergeInto(LibraryManager.library, {
         autoFace(); autoVoice(vo);
       });
     };
-    var autoLate = function (face) { if (!window.__roLateOk) return; try { SendMessage("NetSession", "OnHtmlFaceLate", face || ""); } catch (e) { console.warn("[얼굴] 끼우기 보내기 실패", e); } };
+    // __roLateOk 0(로그인 카드가 다시 열림)이면 얼굴 번호는 보내지 않고 '얼굴 없음'만 — 게임이 소환 화면에서 끝없이 기다리지 않게(2026-11-29 메인 '소환 3분 멈춤'). 게임은 기다리는 중이 아니면 무시한다
+    var autoLate = function (face) { try { SendMessage("NetSession", "OnHtmlFaceLate", window.__roLateOk ? face || "" : ""); } catch (e) { console.warn("[얼굴] 끼우기 보내기 실패", e); } };
     var autoFace = function () {
       var run = ++autoRun, up = st.up;
       if (!up) { autoFail(); return; }
@@ -3963,7 +3964,7 @@ mergeInto(LibraryManager.library, {
       box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;width:min(86vw,360px);box-sizing:border-box;padding:18px 18px 16px;" +
         "border:3px solid #C9963F;border-radius:18px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 12px 36px #000a;font-family:inherit";
       box.innerHTML = "<div style='font-size:19px;font-weight:900;margin-bottom:6px'>얼굴 만들기에 실패했어요</div>" +
-        "<div style='font-size:13px;opacity:.85;line-height:1.5;margin-bottom:12px'>기본 얼굴로 시작하거나, 얼굴이 정면으로 잘 보이는 사진으로 다시 해 볼 수 있어요</div>";
+        "<div style='font-size:13px;opacity:.85;line-height:1.5;margin-bottom:12px'>기본 얼굴로 계속하거나, 얼굴이 정면으로 잘 보이는 사진으로 다시 해 볼 수 있어요</div>";
       var btn = function (label, main) {
         var b = document.createElement("button"); b.type = "button"; b.textContent = label;
         b.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;cursor:pointer;" +
@@ -3973,14 +3974,16 @@ mergeInto(LibraryManager.library, {
       };
       var basic = btn("기본 얼굴로", true), again = btn("사진 다시", false);
       var pick = document.createElement("input"); pick.type = "file"; pick.accept = "image/*"; pick.style.display = "none"; box.appendChild(pick);
-      basic.onclick = function () { if (run !== autoRun) return; box.remove(); autoLate(""); };
+      basic.onclick = function () { if (run !== autoRun) return; box.remove(); };   // 게임은 이미 기본 얼굴(아래 autoLate(""))
       again.onclick = function () { pick.click(); };
       pick.onchange = function () {
         var f = pick.files && pick.files[0];
         if (!f || run !== autoRun) return;
         box.remove();
+        if (window.__roLateOk) { try { SendMessage("NetSession", "OnHtmlFacePending", "1"); } catch (_) {} }   // 아래에서 기다림을 끝냈으니 새 얼굴을 다시 받게
         st.faceFile = f; upload(f); autoFace();   // 같은 이름·종족·성별·의상으로 다시 — 결과는 같은 길(1장째 그대로 끼움)
       };
+      autoLate("");   // 창을 띄우는 동안 게임이 소환 화면에서 기다리지 않게 기본 얼굴로 먼저 등장(2026-11-29 메인 '소환 3분 멈춤')
       if (!window.__roLateOk) return;
       document.body.appendChild(box);
     };
