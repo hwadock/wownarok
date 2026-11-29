@@ -684,12 +684,13 @@ mergeInto(LibraryManager.library, {
       if (link) link.remove();
       // 2026-11-29 첫 스플래시 터치(ro-pre-tail.js) — 걷기는 '눌렀고 준비됨'일 때 tail 이 부른다(바가 있으면 100% 채운 뒤). 안 눌렀으면 로고+글자 그대로 기다림
       el.__roReveal = function () {   // 로고·바·글자를 지워 암전 → 잠깐 뒤 검은 판이 천천히 투명해지며 연출 화면이 밝아진다
+        window.__roRevealStarted = 1;   // GhostIntro 가 이때 카메라 연출을 시작(RoGhostTouched)
         if (inner) inner.style.opacity = "0";
         setTimeout(function () { el.style.transition = "opacity 1.6s ease"; el.style.opacity = "0"; el.style.pointerEvents = "none"; }, 750);
         setTimeout(function () { el.remove(); }, 2500);
       };
     }
-    else window.__roGhostTouched = 1;   // 첫 방문 판이 없으면(로그인 카드 길 등) 터치를 기다리지 않는다
+    else window.__roGhostTouched = window.__roRevealStarted = 1;   // 첫 방문 판이 없으면(로그인 카드 길 등) 터치를 기다리지 않는다
     var u = RoEntryUI(); u.hideBusy(); u.progress(-1);   // 유령 맵 진행률(LoadProgress.Zone, b6b69b2aa)을 지운다 — 남겨 두면 생성 뒤 마을 입장 로딩에 100% 로 다시 붙는다
     if (u.root && !document.getElementById("ro-name-card")) { u.root.remove(); u.root = u.top = null; }
   },
@@ -711,7 +712,7 @@ mergeInto(LibraryManager.library, {
     var ce = document.getElementById("ro-entry-overlay");
     d.textContent = s + "웹: RoEntryReady " + (window.__roEntryReadyAt ? "불림" : "안 불림") + (window.__roReadyErr ? " · 정리 오류 " + window.__roReadyErr : "") + " · 입장덮개 " + (ce ? "있음" : "없음") + " · 터치 " + (window.__roGhostTouched ? 1 : 0) + "\n화면 덮는 층: " + (layers.length ? layers.join(" | ") : "없음");
   },
-  RoGhostTouched: function () { return window.__roGhostTouched ? 1 : 0; },   // 첫 방문 스플래시에서 눌렀나(소리 장치가 켜졌나) — GhostIntro 가 카메라 연출 시작을 기다린다
+  RoGhostTouched: function () { return window.__roRevealStarted ? 1 : 0; },   // 2026-11-29 — 누른 뒤 로고가 2초에 걸쳐 사라지고 암전이 걷히기 시작할 때 1(카메라 회전이 검은 화면 뒤에 가려지지 않게)   // 첫 방문 스플래시에서 눌렀나(소리 장치가 켜졌나) — GhostIntro 가 카메라 연출 시작을 기다린다
   RoGhostIntroDone__deps: ["$RoNewFlow", "$RoEntryUI"],
   RoGhostIntroDone: function () {   // 암전 뒤 — 이 기기는 프롤로그를 봤다고 남기고(다음엔 로그인 카드), 검은 화면에서 밝아지며 종족 선택부터 지금 생성 흐름 그대로
     try { localStorage.setItem("ro_ghost_done", "1"); } catch (_) {}
@@ -4340,7 +4341,7 @@ mergeInto(LibraryManager.library, {
     var el = document.createElement("div"); el.id = "ro-ghost-load";
     el.style.cssText = "position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:1;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
     el.innerHTML = "<div class='rgl-in' style='display:flex;flex-direction:column;align-items:center;gap:18px;transition:opacity .45s ease'>" +
-      (logo && logo.src ? "<img class='rgl-logo' alt='' src='" + logo.src + "' style='width:min(18.4vw,101px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0;transform:scale(.9);filter:drop-shadow(0 0 0 rgba(90,170,255,0));transition:opacity 2s ease,transform 6s cubic-bezier(.2,.6,.2,1),filter 3s ease 1s'>" : "") +
+      (logo && logo.src ? "<img class='rgl-logo' alt='' src='" + logo.src + "' style='width:min(18.4vw,101px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0;transform:scale(.9);filter:drop-shadow(0 0 0 rgba(90,170,255,0));transition:opacity 3s ease-in-out,transform 6s cubic-bezier(.2,.6,.2,1),filter 3s ease 1.5s'>" : "") +
       "<div style='position:relative;width:min(70vw,280px);height:18px'>" +
       "<div class='rgl-bar' style='position:absolute;left:50%;top:3px;transform:translateX(-50%);box-sizing:border-box;width:min(56vw,220px);height:12px;padding:2px;border:2px solid #C9963F;border-radius:99px;background:#291a0f;opacity:0;transition:opacity .4s ease'>" +
       "<div class='rgl-fill' style='height:100%;width:0;border-radius:99px;background:linear-gradient(#ffe38c,#f2b540)'></div></div>" +
@@ -4361,7 +4362,9 @@ mergeInto(LibraryManager.library, {
     //   누르기 전엔 로딩 바 없음(받기는 뒤에서 그대로). 누르면 그 누름 안에서 브라우저 소리를 깨우고(사운드 세션 — window.__roPrimedCtx, 같은 레이트 무음 버퍼),
     //   장면이 이미 준비됐으면(RoGhostIntroReady 가 el.__roReveal 을 걸어 둠) 바 없이 바로 걷고, 남았으면 그 진행률부터 바를 보여 주다 준비되면 100% 채우고 걷는다.
     //   pointerdown 은 preventDefault 하지 않는다(유니티 Audio.js 가 그 누름에 소리 장치를 켬). GhostIntro 는 RoGhostTouched 가 1 이 되어야 카메라 연출을 시작
-    var k_BlackFor = 1000, k_TextAfter = 2000, fadeAt = 0, barShown = false, textShown = false, shown = 0, fullAt = 0, revealed = false;
+    // 2026-11-29 사용자 "파란 얼굴 스플래시 아이콘 등장을 2초 늘려 3초에 걸쳐 서서히" — 로고 3초 ease-in-out(예전 2초 ease 라 1초쯤 거의 다 보였다), 글자는 로고가 다 뜬 뒤
+    var k_BlackFor = 1000, k_TextAfter = 3000, fadeAt = 0, barShown = false, textShown = false, shown = 0, fullAt = 0, revealed = false, logoGoneAt = 0;
+    // 2026-11-29 사용자 "사라지는 것도 2초 걸려 스르륵, 그다음 로딩바(남아 있다면), 후 암전에서 밝아지며 전장 연출(bgm 은 그 전부터)" — 누르면 로고·글자·계정 링크가 2초에 걸쳐 사라지고, 그 뒤에 바·걷기
     var touchEl = el.querySelector(".rgl-touch");
     if (!document.getElementById("ro-touch-soft")) { var tst = document.createElement("style"); tst.id = "ro-touch-soft"; tst.textContent = "@keyframes roTouchSoft{0%,100%{opacity:.3}50%{opacity:.6}}"; document.head.appendChild(tst); }
     var onTouch = function (e) {
@@ -4374,10 +4377,16 @@ mergeInto(LibraryManager.library, {
         var C = window.AudioContext || window.webkitAudioContext;
         var U = (typeof WEBAudio !== "undefined" && WEBAudio.audioContext) || window.__roUnityAudioCtx || null;
         var wake = function (ac) { if (ac.state !== "running" && ac.resume) ac.resume(); var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0); };   // 아이폰 깨우기 — 그 장치 레이트 그대로
+        // 아이폰·맥 사파리는 곡(Compressed In Memory)을 <audio> 로 튼다 — 그 <audio> 는 누름 안에서 만든 것이어야 한다. 엔진이 뜨기 전 누름이면 유니티 누름 감시가 없어
+        //   다음 터치까지 묶였다 → 유니티 Audio.js _userEventCallback 과 같이 여기서 8개 만들어 두면 사운드 세션 RoUserGestured(fdf63db34)가 audioCache 에 넣고 누른 것으로 친다
+        if (!window.__roPrimedAudios) { window.__roPrimedAudios = []; for (var ai = 0; ai < 8; ai++) { var au = new Audio(); au.autoplay = false; window.__roPrimedAudios.push(au); } }
         if (U) wake(U);
         else if (C && !window.__roPrimedCtx && !window.__roGhostAsked) wake(window.__roPrimedCtx = new C());
       } catch (_) {}
-      if (touchEl) { touchEl.style.animation = "none"; touchEl.style.opacity = "0"; }
+      if (touchEl) { touchEl.style.animation = "none"; touchEl.style.transition = "opacity 2s ease"; touchEl.style.opacity = "0"; }
+      if (img) { img.style.transition = "opacity 2s ease"; img.style.opacity = "0"; img.style.filter = "none"; }
+      if (link && link.isConnected) { link.style.transition = "opacity 2s ease"; link.style.opacity = "0"; link.style.pointerEvents = "none"; }
+      logoGoneAt = performance.now() + 2000;
     };
     el.addEventListener("pointerdown", onTouch);
     window.addEventListener("keydown", function (e) { if (el.isConnected && e.key !== "Tab") onTouch(e); });
@@ -4392,10 +4401,11 @@ mergeInto(LibraryManager.library, {
       if (!textShown && fadeAt && now - fadeAt >= k_TextAfter) {
         textShown = true;
         if (!touched && touchEl) touchEl.style.animation = "roTouchSoft 3s ease-in-out infinite";
-        if (link.isConnected && !window.__roGhostAsked) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }
+        if (!touched && link.isConnected && !window.__roGhostAsked) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }
       }
       if (revealed) return;
-      if (touched && !barShown && !el.__roReveal) {   // 눌렀는데 아직 남았다 — 지금 진행률부터 바
+      var gone = touched && logoGoneAt && now >= logoGoneAt;   // 누른 뒤 로고가 다 사라졌다
+      if (gone && !barShown && !el.__roReveal) {   // 눌렀는데 아직 남았다 — 지금 진행률부터 바
         barShown = true; shown = p; fill.style.width = (p * 100).toFixed(1) + "%"; fill.style.transition = "width .12s linear"; barEl.style.opacity = "1";
       }
       if (barShown) {
@@ -4403,7 +4413,7 @@ mergeInto(LibraryManager.library, {
         if (shown < target) shown = Math.min(target, shown + Math.max(el.__roReveal ? 0.09 : 0.01, (target - shown) * 0.2));
         fill.style.width = (shown * 100).toFixed(1) + "%";
       }
-      if (touched && el.__roReveal && (!barShown || shown >= 0.999)) {   // 준비됐고 눌렀다 — 바가 있으면 100% 를 잠깐 보여 준 뒤, 없으면 바로 암전 → 밝아짐
+      if (gone && el.__roReveal && (!barShown || shown >= 0.999)) {   // 준비됐고 눌렀다 — 바가 있으면 100% 를 잠깐 보여 준 뒤, 없으면 바로 암전 → 밝아짐
         if (!fullAt) fullAt = now;
         if (!barShown || now - fullAt >= 300) { var rv = el.__roReveal; el.__roReveal = null; revealed = true; rv(); }
       }
