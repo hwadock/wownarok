@@ -582,7 +582,7 @@ mergeInto(LibraryManager.library, {
         panel.appendChild(again);
       }, 45000);
     };
-    ui.cancel = function () { if (ui.cleanup) { var fn = ui.cleanup; ui.cleanup = null; fn(); } ui.hideBusy(); };
+    ui.cancel = function () { if (ui.cleanup) { var fn = ui.cleanup; ui.cleanup = null; try { fn(); } catch (e) { ui.readyErr("cleanup", e); } } ui.hideBusy(); };
     // 월드·첫 존 묶음 받는 진행률(2026-11-23 사용자 "진행률 표시" — 프롤로그 뒤 포링 로딩만 보여 멈춘 줄 알았다) — 게임이 RoLoadProgress(0~1, 글)로 알린다. p < 0 = 숨김.
     //   포링 로딩 화면이 떠 있으면 그 아래에, 없으면(빛기둥 같은 게임 화면) 화면 아래쪽에 띄운다. 막대 색 = BootLoader 의 금빛 막대와 같게
     // 유료 생성(얼굴·목소리) 요청에 기기 번호 머리글(2026-11-23 서버 세션 — 기기당 제한) — 게임이 RoDeviceSet 으로 알려 준 값(NetSession.DeviceId), 엔진이 뜨기 전이면 지난번에 남긴 값. 없으면 안 붙인다
@@ -628,7 +628,18 @@ mergeInto(LibraryManager.library, {
       el.style.bottom = "max(" + Math.max(0, Math.round(vh - r.bottom + r.height * 0.12)) + "px,env(safe-area-inset-bottom))";
       el.firstChild.style.width = Math.round(Math.min(r.width * 0.64, 260)) + "px";
     };
-    ui.ready = function () { ui.progress(-1); window.__roInWorld = 1; if (window.RoOnboardingFx) window.RoOnboardingFx.stop(); ui.cancel(); if (ui.root) ui.root.remove(); ui.root = ui.top = null; var dock = document.getElementById("ro-install-dock"); if (dock) dock.remove(); };
+    // 2026-11-29 사용자 신고(첫 생성 뒤 검은 화면이 안 걷힘, 다시 켜면 정상) — 예전엔 정리(진행률·꾸밈·이전 단계 cleanup) 중 하나가 오류를 내면 아래 덮개 지우기까지 못 갔다.
+    //   단계마다 오류를 따로 잡고 덮개는 늘 지운다. 오류는 콘솔과 ?entrydiag 에 남긴다(웹 세션)
+    ui.readyErr = function (where, e) { var m = where + ": " + (e && e.message ? e.message : String(e)); window.__roReadyErr = m; try { console.error("[입장] 정리 오류 " + m); } catch (_) {} };
+    ui.ready = function () {
+      window.__roInWorld = 1;
+      try { ui.progress(-1); } catch (e) { ui.readyErr("progress", e); }
+      try { if (window.RoOnboardingFx) window.RoOnboardingFx.stop(); } catch (e) { ui.readyErr("fx", e); }
+      try { ui.cancel(); } catch (e) { ui.readyErr("cancel", e); }
+      try { if (ui.root) ui.root.remove(); } catch (e) { ui.readyErr("root", e); }
+      ui.root = ui.top = null;
+      var dock = document.getElementById("ro-install-dock"); if (dock) dock.remove();
+    };
     window.__roEntryUI = ui;
     return ui;
   },
@@ -670,14 +681,37 @@ mergeInto(LibraryManager.library, {
     var gl = window.__roGhostLoad; window.__roGhostLoad = null;
     if (gl && gl.el && gl.el.isConnected) { gl.el.__roReady = 1;   // 로딩바가 아직 안 나왔으면 이제 안 나온다(ro-pre-tail.js 차례)
       var el = gl.el, inner = el.querySelector(".rgl-in"), link = el.querySelector(".rgl-login");
-      if (inner) inner.style.opacity = "0";
       if (link) link.remove();
-      setTimeout(function () { el.style.transition = "opacity 1.6s ease"; el.style.opacity = "0"; el.style.pointerEvents = "none"; }, 750);
-      setTimeout(function () { el.remove(); }, 2500);
+      // 2026-11-29 첫 스플래시 터치(ro-pre-tail.js) — 걷기는 '눌렀고 준비됨'일 때 tail 이 부른다(바가 있으면 100% 채운 뒤). 안 눌렀으면 로고+글자 그대로 기다림
+      el.__roReveal = function () {   // 로고·바·글자를 지워 암전 → 잠깐 뒤 검은 판이 천천히 투명해지며 연출 화면이 밝아진다
+        if (inner) inner.style.opacity = "0";
+        setTimeout(function () { el.style.transition = "opacity 1.6s ease"; el.style.opacity = "0"; el.style.pointerEvents = "none"; }, 750);
+        setTimeout(function () { el.remove(); }, 2500);
+      };
     }
+    else window.__roGhostTouched = 1;   // 첫 방문 판이 없으면(로그인 카드 길 등) 터치를 기다리지 않는다
     var u = RoEntryUI(); u.hideBusy(); u.progress(-1);   // 유령 맵 진행률(LoadProgress.Zone, b6b69b2aa)을 지운다 — 남겨 두면 생성 뒤 마을 입장 로딩에 100% 로 다시 붙는다
     if (u.root && !document.getElementById("ro-name-card")) { u.root.remove(); u.root = u.top = null; }
   },
+  // 주소 ?entrydiag 진단(EntryDiag.cs, 2026-11-29) — 유니티가 보낸 단계 글 + 지금 화면을 덮은 HTML 층(전체 화면·고정·보이는 것)을 맨 위 작은 글로
+  RoEntryDiag: function (t) {
+    var s = UTF8ToString(t), d = document.getElementById("ro-entrydiag");
+    if (!d) {
+      d = document.createElement("pre"); d.id = "ro-entrydiag";
+      d.style.cssText = "position:fixed;left:4px;top:4px;z-index:2147483646;margin:0;max-width:96vw;max-height:70vh;overflow:hidden;padding:6px 8px;background:rgba(0,0,0,.72);color:#9f9;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none;border-radius:6px";
+      document.body.appendChild(d);
+    }
+    var layers = [], W = window.innerWidth, H = window.innerHeight;
+    for (var i = 0; i < document.body.children.length; i++) {
+      var e = document.body.children[i]; if (e === d) continue;
+      var cs = getComputedStyle(e); if (cs.position !== "fixed" || cs.display === "none" || cs.visibility === "hidden") continue;
+      var r = e.getBoundingClientRect(); if (r.width < W * 0.9 || r.height < H * 0.9) continue;
+      layers.push((e.id || e.className || e.tagName) + " z" + cs.zIndex + " 불투명" + (+cs.opacity).toFixed(2) + " 바탕" + cs.backgroundColor);
+    }
+    var ce = document.getElementById("ro-entry-overlay");
+    d.textContent = s + "웹: RoEntryReady " + (window.__roEntryReadyAt ? "불림" : "안 불림") + (window.__roReadyErr ? " · 정리 오류 " + window.__roReadyErr : "") + " · 입장덮개 " + (ce ? "있음" : "없음") + " · 터치 " + (window.__roGhostTouched ? 1 : 0) + "\n화면 덮는 층: " + (layers.length ? layers.join(" | ") : "없음");
+  },
+  RoGhostTouched: function () { return window.__roGhostTouched ? 1 : 0; },   // 첫 방문 스플래시에서 눌렀나(소리 장치가 켜졌나) — GhostIntro 가 카메라 연출 시작을 기다린다
   RoGhostIntroDone__deps: ["$RoNewFlow", "$RoEntryUI"],
   RoGhostIntroDone: function () {   // 암전 뒤 — 이 기기는 프롤로그를 봤다고 남기고(다음엔 로그인 카드), 검은 화면에서 밝아지며 종족 선택부터 지금 생성 흐름 그대로
     try { localStorage.setItem("ro_ghost_done", "1"); } catch (_) {}
@@ -730,6 +764,7 @@ mergeInto(LibraryManager.library, {
       if (!n) { var kp = (localStorage.getItem("ro_login_keep") || "").split("\n"); if (kp.length === 2 && kp[0]) n = kp[0]; }
       n = n.trim(); if (n) localStorage.setItem("ro_login_name", n);
     } catch (_) {}
+    window.__roEntryReadyAt = Date.now();   // ?entrydiag 진단용
     RoEntryUI().ready();
   },
   // 햄버거 메뉴 '프롤로그 다시 보기'(2026-11-11 사용자) — 새 계정 프롤로그(RoPrologue)를 그대로 다시 튼다. 다시 볼 때만 왼쪽 위 '닫기'(Esc 도), 이미 떠 있으면 무시. race 0 = 인간 · 1 = 오크
@@ -4306,8 +4341,11 @@ mergeInto(LibraryManager.library, {
     el.style.cssText = "position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;opacity:1;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif";
     el.innerHTML = "<div class='rgl-in' style='display:flex;flex-direction:column;align-items:center;gap:18px;transition:opacity .45s ease'>" +
       (logo && logo.src ? "<img class='rgl-logo' alt='' src='" + logo.src + "' style='width:min(18.4vw,101px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0;transform:scale(.9);filter:drop-shadow(0 0 0 rgba(90,170,255,0));transition:opacity 2s ease,transform 6s cubic-bezier(.2,.6,.2,1),filter 3s ease 1s'>" : "") +
-      "<div class='rgl-bar' style='box-sizing:border-box;width:min(56vw,220px);height:12px;padding:2px;border:2px solid #C9963F;border-radius:99px;background:#291a0f;opacity:0;transition:opacity 1s ease'>" +
-      "<div class='rgl-fill' style='height:100%;width:0;border-radius:99px;background:linear-gradient(#ffe38c,#f2b540)'></div></div></div>" +
+      "<div style='position:relative;width:min(70vw,280px);height:18px'>" +
+      "<div class='rgl-bar' style='position:absolute;left:50%;top:3px;transform:translateX(-50%);box-sizing:border-box;width:min(56vw,220px);height:12px;padding:2px;border:2px solid #C9963F;border-radius:99px;background:#291a0f;opacity:0;transition:opacity .4s ease'>" +
+      "<div class='rgl-fill' style='height:100%;width:0;border-radius:99px;background:linear-gradient(#ffe38c,#f2b540)'></div></div>" +
+      "<div class='rgl-touch' style='position:absolute;inset:0;line-height:18px;text-align:center;white-space:nowrap;font-size:13px;font-weight:400;letter-spacing:.04em;color:#fff;opacity:0;transition:opacity .4s ease;pointer-events:none'>터치해 게임을 시작해 주세요</div>" +
+      "</div></div>" +
       "<button type='button' class='rgl-login' style='position:absolute;left:50%;bottom:max(7vh,env(safe-area-inset-bottom));transform:translateX(-50%);background:none;border:0;padding:10px 14px;color:#EBDDBC;opacity:0;font-size:13px;cursor:pointer;white-space:nowrap;transition:opacity .3s;pointer-events:none'>이미 계정이 있어요 ›</button>";
     document.body.appendChild(el);
     // 템플릿 로딩 칸(같은 로고 + 흰 막대)은 이 판 아래에 그대로 남아 있다가 판이 투명해질 때 게임 위로 드러난다(예전엔 #ro-entry-overlay 가 생기면 숨었다) → 지금 숨긴다
@@ -4319,7 +4357,29 @@ mergeInto(LibraryManager.library, {
     //   로딩바는 나오는 순간 이미 찬 만큼으로 나온다. 그 전에 장면이 준비되면(RoGhostIntroReady) 로딩바 없이 바로 걷힌다
     // 2026-11-28 사용자 "접속 첫 화면을 조금 더 느긋하게 — 로딩 받는 동안 지루하지 않게(사실은 접속부터 받는 중)" → 1.8초에 걸쳐 나타나며 6초 동안 천천히 다가오고 푸른 빛이 번진다, 로딩바는 5초 뒤
     //   2026-11-28 사용자 정확한 차례: 검은 화면 1초 → 로고가 2초 동안 스르륵 밝아짐(GIF 는 계속 돔) → 그 뒤 로딩바(1초에 걸쳐 나와 6초에 다 보임) — 시간은 주소 연 순간부터
-    var k_BlackFor = 1000, k_BarAfter = 4000, fadeAt = 0, barShown = false;
+    // 2026-11-29 사용자 C안(UI 시안 Concept/ui/splash_touch/scene_C.png) — 로고가 다 뜨면 그 아래(로딩 바 자리) '터치해 게임을 시작해 주세요'(13px·흰 0.55·3초 주기 0.3↔0.6).
+    //   누르기 전엔 로딩 바 없음(받기는 뒤에서 그대로). 누르면 그 누름 안에서 브라우저 소리를 깨우고(사운드 세션 — window.__roPrimedCtx, 같은 레이트 무음 버퍼),
+    //   장면이 이미 준비됐으면(RoGhostIntroReady 가 el.__roReveal 을 걸어 둠) 바 없이 바로 걷고, 남았으면 그 진행률부터 바를 보여 주다 준비되면 100% 채우고 걷는다.
+    //   pointerdown 은 preventDefault 하지 않는다(유니티 Audio.js 가 그 누름에 소리 장치를 켬). GhostIntro 는 RoGhostTouched 가 1 이 되어야 카메라 연출을 시작
+    var k_BlackFor = 1000, k_TextAfter = 2000, fadeAt = 0, barShown = false, textShown = false, shown = 0, fullAt = 0, revealed = false;
+    var touchEl = el.querySelector(".rgl-touch");
+    if (!document.getElementById("ro-touch-soft")) { var tst = document.createElement("style"); tst.id = "ro-touch-soft"; tst.textContent = "@keyframes roTouchSoft{0%,100%{opacity:.3}50%{opacity:.6}}"; document.head.appendChild(tst); }
+    var onTouch = function (e) {
+      if (window.__roGhostTouched || !el.isConnected) return;
+      if (e && e.target && e.target === link) return;   // '이미 계정이 있어요'는 그쪽 길
+      window.__roGhostTouched = 1;
+      try {
+        var C = window.AudioContext || window.webkitAudioContext;
+        if (C && !window.__roPrimedCtx) {
+          var ac = window.__roPrimedCtx = new C();
+          if (ac.resume) ac.resume();
+          var sb = ac.createBufferSource(); sb.buffer = ac.createBuffer(1, 1, ac.sampleRate); sb.connect(ac.destination); sb.start(0);   // 아이폰 깨우기 — 그 장치 레이트 그대로
+        }
+      } catch (_) {}
+      if (touchEl) { touchEl.style.animation = "none"; touchEl.style.opacity = "0"; }
+    };
+    el.addEventListener("pointerdown", onTouch);
+    window.addEventListener("keydown", function (e) { if (el.isConnected && e.key !== "Tab") onTouch(e); });
     var fadeNow = function () { if (fadeAt || !el.isConnected) return; fadeAt = performance.now(); if (img) { img.style.opacity = "1"; img.style.transform = "scale(1)"; img.style.filter = "drop-shadow(0 0 14px rgba(90,170,255,.45))"; } };
     var startFade = function () { setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(fadeNow); }); }, Math.max(0, k_BlackFor - performance.now())); };   // 투명한 첫 모습이 한 번 그려진 뒤 바꿔야 스르륵 된다
     if (img) { if (img.complete && img.naturalWidth) startFade(); else { img.onload = startFade; setTimeout(startFade, 1200); } }   // 그림이 늦으면 1.2초 뒤엔 그냥 차례를 시작
@@ -4327,12 +4387,25 @@ mergeInto(LibraryManager.library, {
     var t = setInterval(function () {
       if (!el.isConnected) { clearInterval(t); return; }
       var p = mapP >= 0 ? 0.6 + 0.4 * mapP : 0.6 * Math.min(1, window.__roLoadPct || 0);
-      if (!barShown && fadeAt && performance.now() - fadeAt >= k_BarAfter && !el.__roReady) {
-        barShown = true; fill.style.width = (p * 100).toFixed(1) + "%"; fill.style.transition = "width .25s linear";
-        barEl.style.opacity = "1";
+      var now = performance.now(), touched = !!window.__roGhostTouched;
+      if (!textShown && fadeAt && now - fadeAt >= k_TextAfter) {
+        textShown = true;
+        if (!touched && touchEl) touchEl.style.animation = "roTouchSoft 3s ease-in-out infinite";
         if (link.isConnected && !window.__roGhostAsked) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }
       }
-      if (barShown) fill.style.width = (p * 100).toFixed(1) + "%";
+      if (revealed) return;
+      if (touched && !barShown && !el.__roReveal) {   // 눌렀는데 아직 남았다 — 지금 진행률부터 바
+        barShown = true; shown = p; fill.style.width = (p * 100).toFixed(1) + "%"; fill.style.transition = "width .12s linear"; barEl.style.opacity = "1";
+      }
+      if (barShown) {
+        var target = el.__roReveal ? 1 : p;
+        if (shown < target) shown = Math.min(target, shown + Math.max(el.__roReveal ? 0.09 : 0.01, (target - shown) * 0.2));
+        fill.style.width = (shown * 100).toFixed(1) + "%";
+      }
+      if (touched && el.__roReveal && (!barShown || shown >= 0.999)) {   // 준비됐고 눌렀다 — 바가 있으면 100% 를 잠깐 보여 준 뒤, 없으면 바로 암전 → 밝아짐
+        if (!fullAt) fullAt = now;
+        if (!barShown || now - fullAt >= 300) { var rv = el.__roReveal; el.__roReveal = null; revealed = true; rv(); }
+      }
       if (window.__roGhostAsked && link.isConnected) { link.style.opacity = "0"; link.disabled = true; setTimeout(function () { link.remove(); }, 300); }
     }, 100);
     // 기존 사용자 — 유령 프롤로그를 끄고 로그인 카드(이름·비밀번호)로. C# 는 첫 방문 카드를 열려다 떠 있는 이 카드를 그대로 쓴다(RoLoginOpen keepPre)
