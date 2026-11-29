@@ -600,7 +600,8 @@ mergeInto(LibraryManager.library, {
       if (host === document.body && document.getElementById("ro-name-card")) { if (ui.progEl) ui.progEl.remove(); ui.progEl = null; return; }
       var el = ui.progEl;
       if (!el || !el.isConnected || el.parentNode !== host) {
-        if (el) el.remove();
+        var prevP = el && el.isConnected ? (el.shownP || 0) : 0;   // 다른 화면으로 옮길 땐 보이던 값에서 이어 간다
+        if (el) { clearInterval(el.tick); el.remove(); }
         el = ui.progEl = document.createElement("div"); el.id = "ro-load-prog"; el.setAttribute("aria-hidden", "true");
         el.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;color:#EBDDBC;font:400 13px/1.3 'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;text-shadow:0 2px 0 #0008" +
           (host === document.body ? ";position:fixed;left:50%;bottom:max(12vh,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147481000" : ";margin-top:4px");
@@ -611,9 +612,17 @@ mergeInto(LibraryManager.library, {
         // 글 = [문구] + %. 글을 안 주면(빈 값) 화면 아래 막대는 세계관 문구를 돌려 보이고, 포링 화면 안 막대는 포링 아래 같은 문구가 있으니 %만
         el.loreT = el.lastChild.appendChild(document.createTextNode("")); el.pctT = el.lastChild.appendChild(document.createTextNode(""));
         if (ui.prog.label) el.loreT.nodeValue = ui.prog.label; else if (host === document.body) RoLore().bind(el.loreT);
+        // 새로 뜬 막대는 0% 에서 시작해 받은 값까지 빠르게 차오른다(2026-11-29 사용자 "빠르게 느껴지게 속여야" — QA 세션). 막대와 % 글자를 같이 올린다
+        el.shownP = prevP; el.firstChild.firstChild.style.transition = "none";
+        var pe = el; pe.tick = setInterval(function () {
+          if (!pe.isConnected) { clearInterval(pe.tick); return; }
+          var t = pe.targetP || 0;
+          if (pe.shownP < t) pe.shownP = Math.min(t, pe.shownP + Math.max(0.01, (t - pe.shownP) * 0.3));
+          pe.firstChild.firstChild.style.width = (pe.shownP * 100).toFixed(1) + "%";
+          pe.pctT.nodeValue = (pe.loreT.nodeValue ? " " : "") + Math.round(pe.shownP * 100) + "%";
+        }, 80);
       }
-      el.firstChild.firstChild.style.width = (p * 100).toFixed(1) + "%";
-      el.pctT.nodeValue = (el.loreT.nodeValue ? " " : "") + Math.round(p * 100) + "%";
+      el.targetP = p;
       ui.progPlace();
     };
     // 화면 아래쪽 막대(포링 화면이 없을 때) 자리 = 게임 캔버스 기준(QA v0.1.183 — PC 좁은 창 337폭에서 창 아래 12vh 에 띄워 게임 화면 밖 흰 바탕에 뜨고
@@ -4405,12 +4414,12 @@ mergeInto(LibraryManager.library, {
       }
       if (revealed) return;
       var gone = touched && logoGoneAt && now >= logoGoneAt;   // 누른 뒤 로고가 다 사라졌다
-      if (gone && !barShown && !el.__roReveal) {   // 눌렀는데 아직 남았다 — 지금 진행률부터 바
-        barShown = true; shown = p; fill.style.width = (p * 100).toFixed(1) + "%"; fill.style.transition = "width .12s linear"; barEl.style.opacity = "1";
+      if (gone && !barShown && !el.__roReveal) {   // 눌렀는데 아직 남았다 — 0% 에서 시작해 지금 진행률까지 빠르게 차오른다(2026-11-29 사용자 "빠르게 느껴지게 속여야" — QA 세션)
+        barShown = true; shown = 0; fill.style.width = "0%"; fill.style.transition = "width .12s linear"; barEl.style.opacity = "1";
       }
       if (barShown) {
         var target = el.__roReveal ? 1 : p;
-        if (shown < target) shown = Math.min(target, shown + Math.max(el.__roReveal ? 0.09 : 0.01, (target - shown) * 0.2));
+        if (shown < target) shown = Math.min(target, shown + Math.max(el.__roReveal ? 0.09 : 0.01, (target - shown) * 0.3));   // 처음 따라잡기는 1초 안팎
         fill.style.width = (shown * 100).toFixed(1) + "%";
       }
       if (gone && el.__roReveal && (!barShown || shown >= 0.999)) {   // 준비됐고 눌렀다 — 바가 있으면 100% 를 잠깐 보여 준 뒤, 없으면 바로 암전 → 밝아짐
