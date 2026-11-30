@@ -1823,7 +1823,7 @@ mergeInto(LibraryManager.library, {
     window.__roLoginNote = null;
     var resume = null;   // 새 캐릭터 사진을 고르다 탭이 새로 열림(아이폰) — 5분 안이면 사진 단계로(RoNewFlow saveResume)
     try { resume = JSON.parse(sessionStorage.getItem("ro_photo_resume") || "null"); sessionStorage.removeItem("ro_photo_resume"); } catch (_) { resume = null; }
-    if (resume && Date.now() - (resume.t || 0) < 5 * 60 * 1000) { SendMessage("BgmPlayer", "OnHtmlTitleMusic", "0"); RoNewFlow("", resume); return; }
+    if (resume && Date.now() - (resume.t || 0) < 5 * 60 * 1000) { window.__roResumed = 1; SendMessage("BgmPlayer", "OnHtmlTitleMusic", "0"); RoNewFlow("", resume); return; }   // __roResumed = 로그인 유지 열쇠 자동 접속을 이번 실행엔 막음(RoLoginKey.jslib RoSkipKeyOnce)
     var remembered = "";
     try { remembered = localStorage.getItem("ro_login_name") || ""; } catch (_) {}
     var c = RoCard(0);
