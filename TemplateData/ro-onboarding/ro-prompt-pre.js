@@ -4377,8 +4377,8 @@ mergeInto(LibraryManager.library, {
   pre.open = function () {
     if (pre.opened || pre.handed || window.__roUnityReady) return;
     pre.opened = 1; document.body.appendChild(bar);
-    var name = ""; try { name = localStorage.getItem("ro_login_name") || ""; } catch (e) {}
-    RoLoginOpen("", "", name ? 0 : 4);   // 처음 온 기기(저장된 이름 없음) = 신규 큰 버튼 카드(C# tone 4 와 같은 뜻)
+    var name = "", login = false; try { name = localStorage.getItem("ro_login_name") || ""; login = !!sessionStorage.getItem("ro_login_once"); sessionStorage.removeItem("ro_login_once"); } catch (e) {}
+    RoLoginOpen("", "", name || login ? 0 : 4);   // 처음 온 기기(저장된 이름 없음) = 신규 큰 버튼 카드. 스플래시 '이미 계정이 있어요'로 다시 연 페이지(ro_login_once)는 로그인 카드   // 처음 온 기기(저장된 이름 없음) = 신규 큰 버튼 카드(C# tone 4 와 같은 뜻)
   };
   // 저장 로그인(로그인 유지 열쇠 있음 — 카드 없이 자동 접속) 길(2026-11-22 QA v0.1.165 "기본 로고 + 흰 막대만 보인다") — 카드 대신
   //   우리 로딩 화면(포링 + Loading…)과 '게임 받는 중 n%' 띠만. 엔진이 켜지면 위 tick 이 걷는다(그다음은 C#·유니티 화면)
@@ -4460,7 +4460,7 @@ mergeInto(LibraryManager.library, {
       if (!textShown && fadeAt && now - fadeAt >= k_TextAfter) {
         textShown = true;
         if (!touched && touchEl) touchEl.style.animation = "roTouchSoft 3s ease-in-out infinite";
-        if (!touched && link.isConnected && !window.__roGhostAsked) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }
+        if (!touched && link.isConnected) { link.style.opacity = ".55"; link.style.pointerEvents = "auto"; }   // C# 가 프롤로그를 정한 뒤(__roGhostAsked)에도 누르기 전까진 남긴다(QA v0.1.262 '1초만 보이고 사라짐')
       }
       if (revealed) return;
       var gone = touched && logoGoneAt && now >= logoGoneAt;   // 누른 뒤 로고가 다 사라졌다
@@ -4476,11 +4476,11 @@ mergeInto(LibraryManager.library, {
         if (!fullAt) fullAt = now;
         if (!barShown || now - fullAt >= 300) { var rv = el.__roReveal; el.__roReveal = null; revealed = true; rv(); }
       }
-      if (window.__roGhostAsked && link.isConnected) { link.style.opacity = "0"; link.disabled = true; setTimeout(function () { link.remove(); }, 300); }
     }, 100);
     // 기존 사용자 — 유령 프롤로그를 끄고 로그인 카드(이름·비밀번호)로. C# 는 첫 방문 카드를 열려다 떠 있는 이 카드를 그대로 쓴다(RoLoginOpen keepPre)
     link.onclick = function () {
-      if (window.__roGhostAsked) return;
+      // 엔진이 이미 프롤로그를 정했으면(되돌릴 길이 없다) 이번 탭만 프롤로그를 끄고 다시 연다 — 다시 연 페이지는 처음부터 로그인 카드(pre.open, ro-pre-load 의 ro_login_once)
+      if (window.__roGhostAsked) { try { sessionStorage.setItem("ro_login_once", "1"); } catch (_) {} location.reload(); return; }
       window.__roGhost = 0; pre.ghostBusy = 0;
       clearInterval(t); el.remove(); window.__roGhostLoad = null;
       document.body.appendChild(bar);

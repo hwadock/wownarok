@@ -79,7 +79,7 @@
       // Modify or remove this function to customize the visually presented
       // way that non-critical warnings and error messages are presented to the
       // user.
-      function unityShowBanner(msg, type) { if (type == 'error' && window.roCacheFix && window.roCacheFix(msg)) return;
+      function unityShowBanner(msg, type) { if (type == 'error' && window.roCacheFix && window.roCacheFix(msg)) return; if (type == 'error' && window.roGpuFail && window.roGpuFail(msg)) return;
         var warningBanner = document.querySelector("#unity-warning");
         function updateBannerVisibility() {
           warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
@@ -99,7 +99,7 @@
       }
 
       var roGet = function (f) { try { var x = new XMLHttpRequest(); x.open("GET", f + "?t=" + Date.now(), false); x.send(); return x.status == 200 ? x.responseText.trim() : ""; } catch (e) { return ""; } };
-      var roCode = "463d0687x0e454a96";   // 처음엔 이 입구에 박힌 판 — 실제 판은 아래 tryStart 가 서버 PC 입구(대체 Pages)에서 읽어 바꾼다
+      var roCode = "f107d61cx8acce225";   // 처음엔 이 입구에 박힌 판 — 실제 판은 아래 tryStart 가 서버 PC 입구(대체 Pages)에서 읽어 바꾼다
       var roCdn = roGet("cdn.txt").replace(/\/+$/, ""); if (!/^https?:\/\/[^\s\/"'<>]+(\/[^\s"'<>]*)?$/.test(roCdn)) roCdn = "";
       var buildUrl = "b_" + roCode;
       // 휴대폰판 고르기(2026-11-12 사용자 결정 '그래픽 능력 검사') — DXT(s3tc)를 못 쓰고 ASTC 를 쓰는 기기는 ASTC 판:
@@ -270,7 +270,7 @@
                   unityInstance.SetFullscreen(1);
                 };
 
-              }).catch((message) => { if (window.roCacheFix && window.roCacheFix(message)) return;
+              }).catch((message) => { if (window.roCacheFix && window.roCacheFix(message)) return; if (window.roGpuFail && window.roGpuFail(message)) return;
                 roWait("게임을 시작하지 못했습니다: " + message, function () { location.reload(); });
               });
             };
@@ -478,8 +478,44 @@ window.addEventListener('popstate',function(){
 });
 })();
 </script>
-<script id="ro-pre-load">(function(){var q=location.search,keep=false,g=false;try{keep=(localStorage.getItem('ro_login_keep')||'').indexOf('\n')>0;g=!keep&&!localStorage.getItem('ro_login_name')&&!localStorage.getItem('ro_ghost_done');}catch(e){}var k=1,so=null;try{so=sessionStorage.getItem('ro_ghost_once');sessionStorage.removeItem('ro_ghost_once');}catch(e){}if(so){g=true;k=3;}if(/[?&]ghost=1/.test(q)){g=true;if(k<2)k=2;}if(/[?&]ghost=0/.test(q))g=false;window.__roGhost=g;window.__roGhostKind=k;try{var hn=location.hostname;if((hn=='wownarok.com'||hn=='www.wownarok.com')&&!/[?&](bot=1|nomaint)/.test(q)){var E=window.__roEntry={},F=['maintenance.txt','gate.txt','pcopen.txt','addr.json'],FX='https://cdn.wownarok.com';F.forEach(function(f){E[f]=0;});var sg=function(ms){try{var c=new AbortController();setTimeout(function(){c.abort();},ms);return c.signal;}catch(e){return undefined;}};var one=function(base,f,ms){return fetch(base+(f=='addr.json'?'/':'/entry/')+f+'?t='+Date.now(),{cache:'no-store',signal:sg(ms)}).then(function(r){if(r.status!=200&&r.status!=404)throw 0;return r.text().then(function(t){E[f]=r.status+'\n'+t;});});};fetch('cdn.txt?t='+Date.now(),{cache:'no-store',signal:sg(3000)}).then(function(r){return r.text();}).then(function(c){c=c.trim().replace(/\/+$/,'');if(!/^https:\/\/[a-z0-9.-]+$/.test(c))throw 0;return c;}).catch(function(){return FX;}).then(function(base){F.forEach(function(f){one(base,f,base==FX?8000:3000).catch(function(){if(base==FX)throw 0;return one(FX,f,8000);}).catch(function(){E[f]=-1;});});});}}catch(e){}var rp=false;try{var rr=JSON.parse(sessionStorage.getItem('ro_photo_resume')||'null');rp=!!rr&&Date.now()-(rr.t||0)<300000;}catch(e){}if(/[?&]nopre\b/.test(q))return;if(g){var lb=document.getElementById('unity-loading-bar');if(lb)lb.style.visibility='hidden';}var s=document.createElement('script');s.src='TemplateData/ro-onboarding/ro-prompt-pre.js?v=ff6aa7944a2b';s.onload=function(){var p=window.__roPre;if(p&&p.open)(g&&p.openGhost?p.openGhost:keep&&!rp&&p.openKeep?p.openKeep:p.open)();};document.body.appendChild(s);})();</script>
-<div id="ro-ver" aria-hidden="true" style="position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483000;pointer-events:none;font:700 12px/1.2 'Noto Sans KR','Malgun Gothic',sans-serif;color:rgba(255,255,255,.6);text-shadow:0 1px 2px #000a;letter-spacing:.02em;background:rgba(20,14,10,.55);padding:2px 7px;border-radius:7px">v0.1.262 <span style="opacity:.55;font-weight:400">463d0687</span></div>
+<script id="ro-gpu">// 화면 장치(WebGL) 끊김·못 만듦 안내 — index.html 에 그대로 넣음(WebGLNoUnityLogo)
+// 2026-11-30 QA v0.1.262(PC 내장 브라우저) — 프롤로그 다시 보기 뒤·존 불러오기 때 CONTEXT_LOST_WEBGL 로 흰 화면만 남았고, 세 번째엔 브라우저가 WebGL 을 막아
+//   (getContext null) 로더 실패가 배포판 roWait('서버 연결을 다시 잡는 중')로 가서 다시 불러오기만 되풀이했다. 유니티는 끊긴 장치를 되살리지 못하니
+//   끊기면 바로 '다시 불러오기' 판을 띄우고, 로더가 WebGL 때문에 실패하면(roGpuFail) 서버 대기 창 대신 같은 판(브라우저 껐다 켜기 안내)을 띄운다.
+(function(){
+var K='ro_gpulost',box=null;
+var show=function(title,body){
+ if(box&&box.isConnected)return;
+ box=document.createElement('div');box.id='ro-gpu-lost';
+ box.style.cssText='position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;background:rgba(10,7,5,.82);font-family:"Noto Sans KR","Malgun Gothic",sans-serif';
+ var card=document.createElement('div');
+ card.style.cssText='width:min(86vw,360px);box-sizing:border-box;padding:20px 18px 16px;border:3px solid #C9963F;border-radius:18px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 12px 36px #000a';
+ var t=document.createElement('div');t.style.cssText='font-size:19px;font-weight:900;margin-bottom:8px';t.textContent=title;
+ var p=document.createElement('div');p.style.cssText='font-size:13px;opacity:.88;line-height:1.55;margin-bottom:14px;word-break:keep-all';p.textContent=body;
+ var b=document.createElement('button');b.type='button';b.textContent='다시 불러오기';
+ b.style.cssText='display:block;width:100%;padding:12px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;cursor:pointer;border:3px solid #d7891b;border-top-color:#fff1a9;background:linear-gradient(#ffe78a,#ffc336 48%,#efa214);color:#452108;box-shadow:inset 0 2px #fff8,0 4px 0 #793b0d';
+ b.onclick=function(){location.reload();};
+ card.appendChild(t);card.appendChild(p);card.appendChild(b);box.appendChild(card);
+ (document.body||document.documentElement).appendChild(box);
+};
+var again=function(){try{var l=+sessionStorage.getItem(K)||0;sessionStorage.setItem(K,String(Date.now()));return Date.now()-l<180000;}catch(e){return false;}};
+var noGl=function(){show('화면 장치를 쓸 수 없어요','브라우저가 그래픽 가속(WebGL)을 막았어요. 브라우저를 완전히 껐다 켠 뒤 다시 불러와 주세요.');};
+var hook=function(c){
+ if(!c||c.__roGpu)return;c.__roGpu=1;
+ c.addEventListener('webglcontextlost',function(){
+  var mem='';try{var m=performance.memory;if(m)mem=' js '+Math.round(m.usedJSHeapSize/1048576)+'MB';}catch(e){}
+  console.error('[화면] WebGL 장치 끊김(webglcontextlost)'+mem);
+  show('화면 장치가 끊겼어요',again()?'조금 전에도 끊겼어요. 계속 끊기면 다른 탭을 닫거나 브라우저를 껐다 켠 뒤 다시 불러와 주세요.':'다시 불러오면 이어서 할 수 있어요.');
+ },false);
+};
+var find=function(){hook(document.getElementById('unity-canvas'));};
+find();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',find);
+// 로더 실패(createUnityInstance reject·오류 띠) 가운데 WebGL 때문인 것 — true 면 원래 처리(서버 대기 창)를 건너뛴다
+window.roGpuFail=function(m){if(!/WebGL|webgl context/i.test(String(m||'')))return false;console.error('[화면] WebGL 을 만들지 못함: '+m);noGl();return true;};
+})();
+</script>
+<script id="ro-pre-load">(function(){var q=location.search,keep=false,g=false;try{keep=(localStorage.getItem('ro_login_keep')||'').indexOf('\n')>0;g=!keep&&!localStorage.getItem('ro_login_name')&&!localStorage.getItem('ro_ghost_done');}catch(e){}var k=1,so=null;try{so=sessionStorage.getItem('ro_ghost_once');sessionStorage.removeItem('ro_ghost_once');}catch(e){}if(so){g=true;k=3;}if(/[?&]ghost=1/.test(q)){g=true;if(k<2)k=2;}if(/[?&]ghost=0/.test(q))g=false;try{if(sessionStorage.getItem('ro_login_once'))g=false;}catch(e){}window.__roGhost=g;window.__roGhostKind=k;try{var hn=location.hostname;if((hn=='wownarok.com'||hn=='www.wownarok.com')&&!/[?&](bot=1|nomaint)/.test(q)){var E=window.__roEntry={},F=['maintenance.txt','gate.txt','pcopen.txt','addr.json'],FX='https://cdn.wownarok.com';F.forEach(function(f){E[f]=0;});var sg=function(ms){try{var c=new AbortController();setTimeout(function(){c.abort();},ms);return c.signal;}catch(e){return undefined;}};var one=function(base,f,ms){return fetch(base+(f=='addr.json'?'/':'/entry/')+f+'?t='+Date.now(),{cache:'no-store',signal:sg(ms)}).then(function(r){if(r.status!=200&&r.status!=404)throw 0;return r.text().then(function(t){E[f]=r.status+'\n'+t;});});};fetch('cdn.txt?t='+Date.now(),{cache:'no-store',signal:sg(3000)}).then(function(r){return r.text();}).then(function(c){c=c.trim().replace(/\/+$/,'');if(!/^https:\/\/[a-z0-9.-]+$/.test(c))throw 0;return c;}).catch(function(){return FX;}).then(function(base){F.forEach(function(f){one(base,f,base==FX?8000:3000).catch(function(){if(base==FX)throw 0;return one(FX,f,8000);}).catch(function(){E[f]=-1;});});});}}catch(e){}var rp=false;try{var rr=JSON.parse(sessionStorage.getItem('ro_photo_resume')||'null');rp=!!rr&&Date.now()-(rr.t||0)<300000;}catch(e){}if(/[?&]nopre\b/.test(q))return;if(g){var lb=document.getElementById('unity-loading-bar');if(lb)lb.style.visibility='hidden';}var s=document.createElement('script');s.src='TemplateData/ro-onboarding/ro-prompt-pre.js?v=dd71b3b57c31';s.onload=function(){var p=window.__roPre;if(p&&p.open)(g&&p.openGhost?p.openGhost:keep&&!rp&&p.openKeep?p.openKeep:p.open)();};document.body.appendChild(s);})();</script>
+<div id="ro-ver" aria-hidden="true" style="position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483000;pointer-events:none;font:700 12px/1.2 'Noto Sans KR','Malgun Gothic',sans-serif;color:rgba(255,255,255,.6);text-shadow:0 1px 2px #000a;letter-spacing:.02em;background:rgba(20,14,10,.55);padding:2px 7px;border-radius:7px">v0.1.263 <span style="opacity:.55;font-weight:400">f107d61c</span></div>
 <script>(function(){var v=document.getElementById('ro-ver');if(!v)return;setInterval(function(){if((window.roVariant==='_m'||window.roVariant==='_a')&&!v.__m){v.__m=1;v.appendChild(document.createTextNode(window.roVariant==='_a'?' · 안드로이드판':' · i'));}var o=document.getElementById('ro-entry-overlay'),on=!!(o&&o.isConnected);if(on)window.__roInWorld=0;var pr=document.getElementById('ro-prologue');v.style.display=(pr&&pr.isConnected)?'none':(on||!window.__roInWorld)?'block':'none';},400);})();</script>
 </body>
 </html>
