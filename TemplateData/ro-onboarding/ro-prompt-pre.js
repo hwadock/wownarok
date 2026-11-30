@@ -2788,9 +2788,16 @@ mergeInto(LibraryManager.library, {
     // 아이폰 사파리는 사진첩·카메라 앱을 여는 동안 메모리가 큰 이 탭을 새로 열 때가 있다(2026-11-10 아이폰 사용자 "사진 보관함에서 넣으면 처음으로").
     //   열기 직전에 지금까지 고른 것을 이 탭(sessionStorage)에만 적어 두고, 새로 열리면 로그인 카드 대신 사진 단계로 바로 돌아온다(RoLoginOpen). 사진이 들어오면 지운다
     var saveResume = function () {
-      try { sessionStorage.setItem("ro_photo_resume", JSON.stringify({ t: Date.now(), name: st.name, pin: st.pin, gender: st.gender, race: st.race, detail: st.detail, acc: st.acc, fails: st.photoFails || 0 })); } catch (_) {}
+      // mode = 나만의 캐릭터(custom)면 돌아와서도 얼굴 → 의상 → 녹음 길 그대로, fails = 새로 열린 횟수(st.reopens — 생성 실패 수 photoFails 와 따로, 2026-11-30)
+      try { sessionStorage.setItem("ro_photo_resume", JSON.stringify({ t: Date.now(), name: st.name, pin: st.pin, gender: st.gender, race: st.race, detail: st.detail, acc: st.acc, mode: st.mode || null, fails: st.reopens || 0 })); } catch (_) {}
     };
     var clearResume = function () { try { sessionStorage.removeItem("ro_photo_resume"); } catch (_) {} };
+    // 사진(·의상) 단계를 마친 뒤 기록(2026-11-30 사용자 결정 "사진 단계 뒤부터 이어 가기") — 녹음·프롤로그 중 탭이 꺼져 새로 열리면 로그인 카드 대신 사진 다음 단계부터(아래 resume 길).
+    //   after 1, job = 서버 얼굴 작업 번호(올리기 응답이 오면 다시 적음), noPhoto = 사진 없이 진행. 같은 키라 사진 고르기 기록을 덮는다. 접속 직전(releaseOnboarding)·사진 단계로 되돌아가면(voiceBack) 지운다
+    var saveAfter = function () {
+      if (!st.keepAfter) return;
+      try { sessionStorage.setItem("ro_photo_resume", JSON.stringify({ t: Date.now(), after: 1, name: st.name, pin: st.pin, gender: st.gender, race: st.race, detail: st.detail, acc: st.acc, mode: st.mode || null, noPhoto: st.noPhoto && !st.up ? 1 : 0, job: st.job || "", fails: st.reopens || 0 })); } catch (_) {}
+    };
     // 사진·셀카 단계 동안 뒤 게임을 저전력으로(WebLowPower.cs — 프레임 2·안 쓰는 메모리 비움, 아이폰 탭 새로 열림 줄이기)
     var lowPower = function (on) { try { SendMessage("WebLowPower", "OnHtmlLowPower", on ? "1" : "0"); } catch (_) {} };
     var getBase = function () {
@@ -2857,8 +2864,10 @@ mergeInto(LibraryManager.library, {
       var stale = function () { return epoch !== uploadEpoch || race !== st.race || detail !== st.detail || gender !== st.gender || acc !== st.acc.join(","); };
       var startUrl = "", sent = null, base = "";
       // 응답이 끝내 안 오면(터널 지연) 생성 화면에 갇히지 않게 60초에 끊는다(2026-11-06 감사 A16)
+      // 느린 망(올리기 20KB/s·지연 400ms)에선 얼굴+의상 두 장(300~600KB)이 올리기만 15~35초, 망이 더 나쁘면 60초를 넘겨 생성 실패로 떨어졌다
+      //   (2026-11-30 사용자 v0.1.257 "느린 통신 환경에서도 이미지 생성이 실패") — 보낼 크기에 맞춰 늘린다: 30초 + 초당 4KB, 최소 60초(300KB 105초·600KB 180초)
       var post = function () {
-        var upTimer = setTimeout(function () { controller.abort(); }, 60000);
+        var upTimer = setTimeout(function () { controller.abort(); }, Math.max(60000, 30000 + (sent && sent.size || 0) / 4));
         return fetch(startUrl, { method: "POST", headers: RoEntryUI().devHeaders({ "Content-Type": sent.type || "image/jpeg" }), body: sent, signal: controller.signal })
           .then(function (r) { clearTimeout(upTimer); return r; }, function (e) { clearTimeout(upTimer); throw e; });
       };
@@ -2913,7 +2922,7 @@ mergeInto(LibraryManager.library, {
       }).then(take).then(function (job) {
         job = job || "";
         if (stale()) { discardJob(job); return ""; }
-        st.job = job; return job;
+        st.job = job; saveAfter(); return job;   // 사진 단계 뒤 기록에 작업 번호를 적어 둔다(탭이 새로 열리면 이 번호로 이어 받음)
       }).catch(function (e) { if (epoch === uploadEpoch) { console.warn("[얼굴] 올리기 실패", e); st.job = ""; st.faceQ = null; } return ""; });
     };
 
@@ -3016,6 +3025,16 @@ mergeInto(LibraryManager.library, {
       n.style.cssText = "position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483001;width:min(86vw,380px);box-sizing:border-box;padding:12px 16px;pointer-events:none;" +
         "border:3px solid #C9963F;border-radius:16px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 10px 30px #000a;font-size:15px;font-weight:800;line-height:1.5;transition:opacity .4s";
       n.innerHTML = "생성 불가(크레딧 부족)<div style='font-size:13px;font-weight:600;opacity:.85'>랜덤 캐릭터로 시작합니다</div>";
+      document.body.appendChild(n);
+      setTimeout(function () { n.style.opacity = "0"; setTimeout(function () { n.remove(); }, 450); }, 4000);
+    };
+    // 사진 단계 뒤에 탭이 새로 열려 이어 갈 때 안내 4초(2026-11-30 사용자 결정) — 크레딧 안내와 같은 모양, 다음 카드(녹음·프롤로그) 위에
+    var reopenNote = function () {
+      var old = document.getElementById("ro-reopen-note"); if (old) old.remove();
+      var n = document.createElement("div"); n.id = "ro-reopen-note"; n.setAttribute("role", "status");
+      n.style.cssText = "position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483001;width:min(86vw,380px);box-sizing:border-box;padding:12px 16px;pointer-events:none;" +
+        "border:3px solid #C9963F;border-radius:16px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 10px 30px #000a;font-size:15px;font-weight:800;line-height:1.5;transition:opacity .4s";
+      n.textContent = "화면이 새로 열렸어요, 이어서 진행해 주세요";
       document.body.appendChild(n);
       setTimeout(function () { n.style.opacity = "0"; setTimeout(function () { n.remove(); }, 450); }, 4000);
     };
@@ -3313,7 +3332,7 @@ mergeInto(LibraryManager.library, {
       var mk = function (capture) {
         var i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.style.display = "none";
         if (capture) i.setAttribute("capture", "environment");   // 휴대폰 = 뒤 카메라(옷을 찍는다)
-        i.onchange = function () { if (!i.isConnected) return; var f = i.files && i.files[0]; if (f) { o.file = f; o.memo = memo.value; st.outfit = o; paint(); if (voiceBtn.scrollIntoView) voiceBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };   // 넣어도 넘기지 않음 — '보이스 생성'을 눌러 녹음으로(2026-11-27 사용자 "의상 넣으면 바로 넘기지 말고")
+        i.onchange = function () { if (!i.isConnected) return; var f = i.files && i.files[0]; if (f) { clearResume(); o.file = f; o.memo = memo.value; st.outfit = o; paint(); if (voiceBtn.scrollIntoView) voiceBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };   // 넣어도 넘기지 않음 — '보이스 생성'을 눌러 녹음으로(2026-11-27 사용자 "의상 넣으면 바로 넘기지 말고")
         c.card.appendChild(i); return i;
       };
       var fileIn = mk(false), camIn = mk(true);
@@ -3475,6 +3494,9 @@ mergeInto(LibraryManager.library, {
       if ((!st.up && !st.noPhoto) || (st.race !== 0 && st.race !== 1)) { showRace(); return; }
       if (!st.name || !/^[0-9]{8}$/.test(st.pin)) { showName(); return; }
       st.started = true; st.faceFirst = false;   // 얼굴 고르기에서 '사진으로 얼굴 만들기'로 돌아와도 예전 길(프롤로그 → 생성 확인)로
+      // 사진 단계를 마쳤다 — 사진 고르기 기록을 '사진 단계 뒤' 기록으로 바꾼다. 의상 '사진 찍기·이미지 넣기'가 적고 지우지 않아, 그 뒤 프롤로그 중 탭이 새로 열리자
+      //   '사진을 고르는 동안 화면이 새로 열렸어요'로 사진 단계에 돌아왔다(2026-11-30 사용자 v0.1.257). 이제는 사진 다음 단계부터 이어 간다(saveAfter)
+      st.keepAfter = true; saveAfter();
       if (st.noPhoto && !st.up) {
         window.__roSttAuth = { n: st.name, p: st.pin }; SendMessage("NetSession", "OnHtmlNewStart", JSON.stringify({ name: st.name, pin: st.pin, gender: st.gender, race: st.race, job: "", keep: RoKeepPref() }));
         st.newStart = Promise.resolve();
@@ -3498,6 +3520,7 @@ mergeInto(LibraryManager.library, {
     //   사진을 넣었든 사진 없이 왔든 같은 물음(어느 쪽이든 목소리는 따로 고르는 것이라)
     var voiceBack = function () {
       st.started = false; st.newStart = null;
+      st.keepAfter = false; clearResume();   // 사진 단계로 되돌아감 — 사진 단계 뒤 기록은 지운다(사진을 다시 고르면 고르기 기록이 새로 적힘)
       if (st.up || st.thumb) showPhoto(); else if (svcOff.face) showPin(); else askFace();   // 얼굴 만들기를 꺼 두면 물음 카드가 없으니 비밀번호로
     };
     var askVoice = function () {
@@ -3528,6 +3551,7 @@ mergeInto(LibraryManager.library, {
     // 6 프롤로그 → 7 확인. 사진이 있으면 생성 진행(wait)부터, 없으면 바로 기본 얼굴 확인
     var showPrologue = function () {
       entry.hideBusy();
+      saveAfter();   // 5분 유효를 프롤로그 시작부터 다시 센다(녹음이 길었어도 프롤로그 중 새로 열림을 이어 가게)
       st.prologueStop = RoPrologue(st.race, function () { st.prologueStop = null; st.prologueSeen = true; toConfirm(); }, true);
     };
     var toConfirm = function () {
@@ -3833,6 +3857,7 @@ mergeInto(LibraryManager.library, {
     //   얼굴 미리보기·후보 시트 객체 URL, 회전 타이머·미리보기 그림, 사진 미리보기 URL, 카메라, 얼굴 진행 판, 프롤로그(소리)·미리 깨운 소리 요소, 종족 외침, 카드 안 그림·영상·캔버스.
     //   서버 작업(얼굴 job·목소리)은 버리지 않는다(접속에 쓰인다). 이 흐름은 여기서 끝나고, 접속이 거절돼 새 캐릭터를 다시 열면 RoNewFlow 가 새로 만든다(미리 깨운 소리도 그때 다시)
     var releaseOnboarding = function () {
+      st.keepAfter = false; clearResume();   // 접속(계정 만들기) 직전 — 이 뒤로 새로 열리면 이어 가기 대신 로그인으로
       try {
         Object.keys(preCache).forEach(function (k) { preCache[k].then(function (o) { if (o) URL.revokeObjectURL(o); }, function () {}); }); preCache = {};
         if (disposePreview) disposePreview();
@@ -3856,7 +3881,7 @@ mergeInto(LibraryManager.library, {
     window.roReleaseOnboarding = releaseOnboarding;
     var enterGame = function (face, scale) {
       if (st.faceFirst && !st.prologueSeen) {
-        st.prologueSeen = true; entry.hideBusy();
+        st.prologueSeen = true; entry.hideBusy(); saveAfter();   // 5분 유효를 프롤로그 시작부터(showPrologue 와 같음)
         st.prologueStop = RoPrologue(st.race, function () { st.prologueStop = null; enterGame(face, scale); }, true);
         return;
       }
@@ -4020,8 +4045,30 @@ mergeInto(LibraryManager.library, {
       document.documentElement.dataset.roUiRace = st.race === 1 ? "orc" : "human";
       SendMessage("NetSession", "OnHtmlRace", String(st.race));
       // 2026-11-10 사용자 "사진이 계속 걸리면(실패하면) 자동으로 다음으로 — 사진은 기본 결정된 걸로 스킵": 두 번째 새로 열림이면 사진 없이(기본 얼굴) 다음 단계로
-      st.photoFails = (Number(resume.fails) || 0) + 1;
-      if (st.photoFails >= 2) { st.noPhoto = true; st.photoNotice = ""; afterPhoto(); return; }
+      //   새로 열린 횟수는 st.reopens 로 따로 센다 — 예전엔 photoFails 에 1 을 넣어, 돌아와 넣은 사진이 한 번만 실패해도 autoFail 이 '거듭 실패'로 보고
+      //   고르기 창 없이 기본 얼굴로 끝냈다(2026-11-30 사용자 v0.1.257 "사진 다시 넣고 진행, 게임 안엔 적용 안 됨"). mode 도 되살려 나만의 캐릭터면 의상·녹음 길 그대로
+      st.mode = resume.mode === "custom" || resume.mode === "preset" ? resume.mode : st.mode;
+      st.reopens = (Number(resume.fails) || 0) + 1;
+      if (st.reopens >= 2) { st.noPhoto = true; st.photoNotice = ""; afterPhoto(); return; }
+      // 사진 단계 뒤에 새로 열림(after, 2026-11-30 사용자 결정 "사진 단계 뒤부터 이어 가기") — 사진 없이 왔으면 그대로 다음 단계, 얼굴 작업이 있으면
+      //   서버에 그 번호를 다시 물어 있으면 이어 받고(얼굴 서버 작업 보관 10분) 다음 단계로. 작업이 없거나(올리는 중에 꺼짐) 서버에 없으면(404·400) 사진 단계로
+      if (resume.after) {
+        if (resume.noPhoto) { st.noPhoto = true; st.photoNotice = ""; reopenNote(); afterPhoto(); return; }
+        var rjob = typeof resume.job === "string" && /^[A-Za-z0-9_.-]{1,100}$/.test(resume.job) ? resume.job : "";
+        if (rjob) {
+          var rac = new AbortController(), rto = setTimeout(function () { rac.abort(); }, 12000);
+          getBase().then(function (b) { return fetch(b + "/face/status?job=" + encodeURIComponent(rjob), { cache: "no-store", signal: rac.signal }); })
+            .then(function (r) { clearTimeout(rto); return r.status === 404 || r.status === 400 ? null : "ok"; }, function () { clearTimeout(rto); return "ok"; })   // 못 물음(느린 망) = 있다고 보고 이어 감 — autoFace 가 다시 묻는다
+            .then(function (has) {
+              if (!has) { st.resumeNotice = "화면이 새로 열렸어요. 사진을 다시 넣어 주세요"; showPhoto(); return; }
+              st.job = rjob; st.up = getBase().then(function () { return rjob; }, function () { return ""; });   // autoFace 가 st.base 로 묻는다(주소를 못 받으면 "" = 실패 길)
+              startFaceProgress(); reopenNote(); afterPhoto();
+            });
+          return;
+        }
+        st.resumeNotice = "화면이 새로 열렸어요. 사진을 다시 넣어 주세요";
+        showPhoto(); return;
+      }
       st.resumeNotice = "사진을 고르는 동안 화면이 새로 열렸어요. 사진을 다시 넣어 주세요";
       showPhoto();
     } else showRace();

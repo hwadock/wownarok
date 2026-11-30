@@ -99,7 +99,7 @@
       }
 
       var roGet = function (f) { try { var x = new XMLHttpRequest(); x.open("GET", f + "?t=" + Date.now(), false); x.send(); return x.status == 200 ? x.responseText.trim() : ""; } catch (e) { return ""; } };
-      var roCode = "bb456821x10c28ad3";   // 처음엔 이 입구에 박힌 판 — 실제 판은 아래 tryStart 가 서버 PC 입구(대체 Pages)에서 읽어 바꾼다
+      var roCode = "b28a1c3bxa079d608";   // 처음엔 이 입구에 박힌 판 — 실제 판은 아래 tryStart 가 서버 PC 입구(대체 Pages)에서 읽어 바꾼다
       var roCdn = roGet("cdn.txt").replace(/\/+$/, ""); if (!/^https?:\/\/[^\s\/"'<>]+(\/[^\s"'<>]*)?$/.test(roCdn)) roCdn = "";
       var buildUrl = "b_" + roCode;
       // 휴대폰판 고르기(2026-11-12 사용자 결정 '그래픽 능력 검사') — DXT(s3tc)를 못 쓰고 ASTC 를 쓰는 기기는 ASTC 판:
@@ -225,7 +225,7 @@
 
         // To lower canvas resolution on mobile devices to gain some
         // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
 
       } else {
@@ -384,7 +384,9 @@ var cw=0,ch=0,sh=0,sAt=0,own=false;
 if(phone()&&window.config){window.config.matchWebGLToCanvasSize=false;own=true;}
 // 2026-11-17 QA v0.1.146 '로딩 중 창 크기가 바뀌면 HUD 가 옛 크기로 남아 잘림' — 맞춤을 껐으면(own) 그 뒤 휴대폰 판정이 바뀌어도 여기서 계속 맞춘다
 //   (예전엔 phone() 이 거짓이 되면 아무도 버퍼를 안 맞춰 옛 크기로 남았다). 가로 휴대폰일 때만 쉰다
-var blurAt=0;
+var blurAt=0,touching=0,touchEndAt=0;
+document.addEventListener('touchstart',function(e){touching=e.touches?e.touches.length:1;},{capture:true,passive:true});
+['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){touching=e.touches?e.touches.length:0;if(!touching)touchEndAt=Date.now();},{capture:true,passive:true});});
 function isText(ae){return !!(ae&&(ae.tagName==='TEXTAREA'||(ae.tagName==='INPUT'&&!/^(button|checkbox|radio|file|range|submit)$/.test(ae.type))||ae.isContentEditable));}
 document.addEventListener('focusout',function(e){if(isText(e.target)){blurAt=Date.now();setTimeout(sizeCanvas,750);}},true);
 function sizeCanvas(){
@@ -399,6 +401,8 @@ function sizeCanvas(){
  //   글 칸에서 막 나온 뒤 0.7초도 기다린다 — 안드로이드는 자판이 다 내려간 뒤에야 창 크기 알림이 와, 그 사이 줄어든 크기로 한 번 잡았다가 되돌리는 일이 없게
  if(isText(document.activeElement)){sh=0;return;}
  if(Date.now()-blurAt<700){sh=0;return;}
+ // 2026-11-30 사용자 '화면이 툭툭 해상도를 맞춘다'(다른 앱 갔다 옴·전체 화면 들고 남) — 손가락이 화면에 닿아 있는 동안과 뗀 뒤 0.5초는 버퍼를 다시 잡지 않는다(조작 중 '툭' 없음)
+ if(cw&&(touching>0||Date.now()-touchEndAt<500)){sh=0;setTimeout(sizeCanvas,550);return;}
  // 높이만 조금(15% 미만) 다르면 바로 다시 잡지 않는다(주소 표시줄이 들고 나는 순간마다 새로 잡혀 터졌다). 다만 그 크기가 잠깐(아래 0.25초) 그대로면
  //   맞춘다 — 안 맞추면 그림이 세로로 눌린 채 남는다(2026-11-13 사용자 "세로가 좀 찌부되어 보인다").
  // 2026-11-28 사용자 "가끔 해상도가 안 맞아서 화면이 툭 하면서 해상도 조절이 되는 경우가 잦다" — 2.5초 동안 옛 버퍼를 눌러 늘인 채 두다가 한꺼번에 맞춰
@@ -474,8 +478,8 @@ window.addEventListener('popstate',function(){
 });
 })();
 </script>
-<script id="ro-pre-load">(function(){var q=location.search,keep=false,g=false;try{keep=(localStorage.getItem('ro_login_keep')||'').indexOf('\n')>0;g=!keep&&!localStorage.getItem('ro_login_name')&&!localStorage.getItem('ro_ghost_done');}catch(e){}var k=1,so=null;try{so=sessionStorage.getItem('ro_ghost_once');sessionStorage.removeItem('ro_ghost_once');}catch(e){}if(so){g=true;k=3;}if(/[?&]ghost=1/.test(q)){g=true;if(k<2)k=2;}if(/[?&]ghost=0/.test(q))g=false;window.__roGhost=g;window.__roGhostKind=k;try{var hn=location.hostname;if((hn=='wownarok.com'||hn=='www.wownarok.com')&&!/[?&](bot=1|nomaint)/.test(q)){var E=window.__roEntry={},F=['maintenance.txt','gate.txt','pcopen.txt','addr.json'],FX='https://cdn.wownarok.com';F.forEach(function(f){E[f]=0;});var sg=function(ms){try{var c=new AbortController();setTimeout(function(){c.abort();},ms);return c.signal;}catch(e){return undefined;}};var one=function(base,f,ms){return fetch(base+(f=='addr.json'?'/':'/entry/')+f+'?t='+Date.now(),{cache:'no-store',signal:sg(ms)}).then(function(r){if(r.status!=200&&r.status!=404)throw 0;return r.text().then(function(t){E[f]=r.status+'\n'+t;});});};fetch('cdn.txt?t='+Date.now(),{cache:'no-store',signal:sg(3000)}).then(function(r){return r.text();}).then(function(c){c=c.trim().replace(/\/+$/,'');if(!/^https:\/\/[a-z0-9.-]+$/.test(c))throw 0;return c;}).catch(function(){return FX;}).then(function(base){F.forEach(function(f){one(base,f,base==FX?8000:3000).catch(function(){if(base==FX)throw 0;return one(FX,f,8000);}).catch(function(){E[f]=-1;});});});}}catch(e){}if(/[?&]nopre\b/.test(q))return;if(g){var lb=document.getElementById('unity-loading-bar');if(lb)lb.style.visibility='hidden';}var s=document.createElement('script');s.src='TemplateData/ro-onboarding/ro-prompt-pre.js?v=8d393b72bd56';s.onload=function(){var p=window.__roPre;if(p&&p.open)(g&&p.openGhost?p.openGhost:keep&&p.openKeep?p.openKeep:p.open)();};document.body.appendChild(s);})();</script>
-<div id="ro-ver" aria-hidden="true" style="position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483000;pointer-events:none;font:700 12px/1.2 'Noto Sans KR','Malgun Gothic',sans-serif;color:rgba(255,255,255,.6);text-shadow:0 1px 2px #000a;letter-spacing:.02em;background:rgba(20,14,10,.55);padding:2px 7px;border-radius:7px">v0.1.258 <span style="opacity:.55;font-weight:400">bb456821</span></div>
+<script id="ro-pre-load">(function(){var q=location.search,keep=false,g=false;try{keep=(localStorage.getItem('ro_login_keep')||'').indexOf('\n')>0;g=!keep&&!localStorage.getItem('ro_login_name')&&!localStorage.getItem('ro_ghost_done');}catch(e){}var k=1,so=null;try{so=sessionStorage.getItem('ro_ghost_once');sessionStorage.removeItem('ro_ghost_once');}catch(e){}if(so){g=true;k=3;}if(/[?&]ghost=1/.test(q)){g=true;if(k<2)k=2;}if(/[?&]ghost=0/.test(q))g=false;window.__roGhost=g;window.__roGhostKind=k;try{var hn=location.hostname;if((hn=='wownarok.com'||hn=='www.wownarok.com')&&!/[?&](bot=1|nomaint)/.test(q)){var E=window.__roEntry={},F=['maintenance.txt','gate.txt','pcopen.txt','addr.json'],FX='https://cdn.wownarok.com';F.forEach(function(f){E[f]=0;});var sg=function(ms){try{var c=new AbortController();setTimeout(function(){c.abort();},ms);return c.signal;}catch(e){return undefined;}};var one=function(base,f,ms){return fetch(base+(f=='addr.json'?'/':'/entry/')+f+'?t='+Date.now(),{cache:'no-store',signal:sg(ms)}).then(function(r){if(r.status!=200&&r.status!=404)throw 0;return r.text().then(function(t){E[f]=r.status+'\n'+t;});});};fetch('cdn.txt?t='+Date.now(),{cache:'no-store',signal:sg(3000)}).then(function(r){return r.text();}).then(function(c){c=c.trim().replace(/\/+$/,'');if(!/^https:\/\/[a-z0-9.-]+$/.test(c))throw 0;return c;}).catch(function(){return FX;}).then(function(base){F.forEach(function(f){one(base,f,base==FX?8000:3000).catch(function(){if(base==FX)throw 0;return one(FX,f,8000);}).catch(function(){E[f]=-1;});});});}}catch(e){}if(/[?&]nopre\b/.test(q))return;if(g){var lb=document.getElementById('unity-loading-bar');if(lb)lb.style.visibility='hidden';}var s=document.createElement('script');s.src='TemplateData/ro-onboarding/ro-prompt-pre.js?v=da17c054d2a0';s.onload=function(){var p=window.__roPre;if(p&&p.open)(g&&p.openGhost?p.openGhost:keep&&p.openKeep?p.openKeep:p.open)();};document.body.appendChild(s);})();</script>
+<div id="ro-ver" aria-hidden="true" style="position:fixed;left:calc(8px + env(safe-area-inset-left));bottom:calc(6px + env(safe-area-inset-bottom));z-index:2147483000;pointer-events:none;font:700 12px/1.2 'Noto Sans KR','Malgun Gothic',sans-serif;color:rgba(255,255,255,.6);text-shadow:0 1px 2px #000a;letter-spacing:.02em;background:rgba(20,14,10,.55);padding:2px 7px;border-radius:7px">v0.1.259 <span style="opacity:.55;font-weight:400">b28a1c3b</span></div>
 <script>(function(){var v=document.getElementById('ro-ver');if(!v)return;setInterval(function(){if((window.roVariant==='_m'||window.roVariant==='_a')&&!v.__m){v.__m=1;v.appendChild(document.createTextNode(window.roVariant==='_a'?' · 안드로이드판':' · i'));}var o=document.getElementById('ro-entry-overlay'),on=!!(o&&o.isConnected);if(on)window.__roInWorld=0;var pr=document.getElementById('ro-prologue');v.style.display=(pr&&pr.isConnected)?'none':(on||!window.__roInWorld)?'block':'none';},400);})();</script>
 </body>
 </html>
