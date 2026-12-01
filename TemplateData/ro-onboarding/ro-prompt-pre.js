@@ -344,6 +344,10 @@ mergeInto(LibraryManager.library, {
         //   자판 사각형으로 한 번 더 올리면 화면 위쪽(이름·HP 위)으로 붙고 게임 채팅창까지 따라 올라가 HUD 를 덮었다(2026-11-27 사용자 v0.1.216 휴대폰)
         var resized = (chatFullH > 0 && window.innerHeight < chatFullH * 0.85) || (screen && screen.height > 0 && window.innerHeight < screen.height * 0.62);   // 열 때 이미 자판이 떠 있었어도 화면 높이와 견줘 안다
         if (!resized && vk && vk.overlaysContent && vk.boundingRect && vk.boundingRect.height > 0) kbTop = Math.min(kbTop, vk.boundingRect.top);
+        // 자판이 화면 70% 넘게 덮는다는 값은 자판이 오르내리는 도중의 잘못 잰 값 — 버리고 잠시 뒤 다시 잰다. 아이폰에서 가끔 자판 높이를 두 번 빼
+        //   입력줄이 자판 높이만큼 더 위(화면 위쪽)로 가고 게임 채팅판도 맨 위까지 따라 올라갔다(2026-12-01 사용자 "어떨 땐 잘 나오는데 어떨 땐 채팅판이 위로 올라가서 표시됨")
+        var fullH = Math.max(window.innerHeight || 0, chatFullH || 0);
+        if (fullH > 0 && kbTop < fullH * 0.3) { setTimeout(vvFix, 150); return; }
         // 올릴 양 = 입력줄의 원래(옮기기 전) 아래끝 - 키보드 위끝. 예전엔 '창 높이 - 키보드 위끝' 으로 빼서, 첫 열기 때 키보드가 창을 이미 줄여
         //   입력줄(bottom:0)이 벌써 키보드 위에 있는데 키보드 높이만큼 한 번 더 올려 화면 가운데로 갔다(2026-11-17 사용자 폰 v0.1.146 — 껐다 켜면 정상)
         bar.style.transform = "";
@@ -370,9 +374,12 @@ mergeInto(LibraryManager.library, {
           de.style.overflow = "hidden"; b.style.overflow = "hidden"; b.style.position = "fixed"; b.style.top = "0"; b.style.left = "0"; b.style.width = "100%"; b.style.height = "100%";
         }
         vvFix();
+        // 입력줄이 떠 있는 동안 0.4초마다 다시 잰다 — 자판 이벤트가 마지막 값을 안 보내 어긋난 채 남던 것을 저절로 바로잡음(같은 값이면 유니티로 안 보냄)
+        if (!window.__roChatFixTimer) window.__roChatFixTimer = setInterval(vvFix, 400);
       };
       window.__roChatHide = function () {
         if (window.__roChatMicCancel) window.__roChatMicCancel();
+        if (window.__roChatFixTimer) { clearInterval(window.__roChatFixTimer); window.__roChatFixTimer = 0; }
         bar.style.display = "none"; bar.style.transform = ""; inp.blur(); sendKb(0);
         if (saved) {
           var de = document.documentElement, b = document.body;
@@ -974,17 +981,17 @@ mergeInto(LibraryManager.library, {
     var c = { wrap: wrap, card: card, rim: rim };
     c.raceShell = function (step, heading, subtitle, total) {
       total = total || 5;
-      step = step || 1; heading = heading || "종족 선택"; if (subtitle == null) subtitle = "어느 편에 설지 맹세하세요";   // "" = 부제목 없음
+      step = step || 1; heading = heading || "종족 선택"; if (subtitle == null) subtitle = "";   // "" = 부제목 없음
       wrap.classList.add("ro-race-card"); wrap.classList.remove("ro-race-wide");   // 넓은 창(ro-race-wide)은 종족·성별 단계가 다시 붙인다
       if (!document.getElementById("ro-race-shell-style")) {
         var css = document.createElement("style"); css.id = "ro-race-shell-style";
-        css.textContent = ".ro-race-card{padding-top:max(18px,env(safe-area-inset-top))}.ro-race-card>div{width:min(90vw,420px,calc(100vw - 24px))!important;box-sizing:border-box;padding:7px!important;border:2px solid #8d4c12;border-radius:30px;clip-path:none!important;background:linear-gradient(135deg,#ffedaa,#eeb340 24%,#a75b12 55%,#f8cb65)!important;box-shadow:0 12px 36px #0009,inset 0 2px 2px #fff7}.ro-race-card>div>div{padding:18px 20px 24px!important;border:3px solid #71401e;border-radius:22px;clip-path:none!important;background:radial-gradient(ellipse at top,#71462c,#352014 80%)!important;color:#fff1cd}.ro-race-card .ro-race-next{border:3px solid #d7891b!important;border-top-color:#fff1a9!important;border-radius:18px!important;clip-path:none!important;background:linear-gradient(#ffe78a,#ffc336 48%,#efa214)!important;color:#452108!important;box-shadow:inset 0 2px #fff8,0 5px 0 #793b0d!important;font-weight:900!important}.ro-race-card .ro-race-next:disabled,:root[data-ro-ui-race=orc] .ro-race-card .ro-race-next:disabled{opacity:.45!important;filter:grayscale(.6)!important;cursor:default}#ro-entry-overlay:has(.ro-race-card)>#ro-entry-top{display:none}@media(orientation:portrait){.ro-race-card.ro-race-wide>div{width:min(calc(100vw - 40px),560px)!important}}.ro-race-card>div>div{min-width:0;overflow-wrap:anywhere}@media(max-width:400px){.ro-race-card>div>div{padding:16px 14px 20px!important}.ro-race-card h1{font-size:26px!important}}";
+        css.textContent = ".ro-race-card{padding-top:max(18px,env(safe-area-inset-top))}.ro-race-card>div{width:min(90vw,420px,calc(100vw - 24px))!important;box-sizing:border-box;padding:7px!important;border:2px solid #8d4c12;border-radius:30px;clip-path:none!important;background:linear-gradient(135deg,#ffedaa,#eeb340 24%,#a75b12 55%,#f8cb65)!important;box-shadow:0 12px 36px #0009,inset 0 2px 2px #fff7}.ro-race-card>div>div{padding:18px 20px 24px!important;border:3px solid #71401e;border-radius:22px;clip-path:none!important;background:radial-gradient(ellipse at top,#71462c,#352014 80%)!important;color:#fff1cd}.ro-race-next{border:3px solid #b8480a!important;border-top-color:#ffd3a0!important;border-radius:18px!important;clip-path:none!important;background:linear-gradient(#ffb15c,#ff8a1f 48%,#e2600a)!important;color:#3d1402!important;box-shadow:inset 0 2px #fff6,0 5px 0 #7a2e06!important;font-weight:900!important;padding:25px 0!important;font-size:22px!important}.ro-race-next:disabled{opacity:.45!important;filter:grayscale(.6)!important;cursor:default}#ro-entry-overlay:has(.ro-race-card)>#ro-entry-top{display:none}@media(orientation:portrait){.ro-race-card.ro-race-wide>div{width:min(calc(100vw - 40px),560px)!important}}.ro-race-card>div>div{min-width:0;overflow-wrap:anywhere}@media(max-width:400px){.ro-race-card>div>div{padding:16px 14px 20px!important}.ro-race-card h1{font-size:26px!important}}";
         entry.root.appendChild(css);
       }
       return "<div style='text-align:center;margin-bottom:16px'>" + (step <= total ? "<div style='color:#f3ca73;font-weight:800;letter-spacing:.12em;font-size:13px'>◆　" + step + " / " + total + "　◆</div>" : "") + "<h1 style='font-size:30px;line-height:1.25;letter-spacing:-.04em;font-weight:900;margin:10px 0 8px;text-shadow:0 3px #3b1c0b;color:#fff1cd'>" + heading + "</h1>" + (subtitle ? "<div style='font-size:14px;color:#f3d5a0;font-weight:700'>" + subtitle + "</div>" : "") + "</div>";
     };
     var themeStyle = document.getElementById("ro-vnext-theme");
-    if (!themeStyle) { themeStyle = document.createElement("style"); themeStyle.id = "ro-vnext-theme"; themeStyle.textContent = "\n:root[data-ro-ui-race=orc] .ro-race-card>div{border-color:#342823!important;border-radius:22px!important;background:linear-gradient(135deg,#c7b9a3,#605149 25%,#a6927b 49%,#392e2b 72%,#a38d77)!important;box-shadow:0 12px 36px #000a,inset 0 2px #eee6!important}\n:root[data-ro-ui-race=orc] .ro-race-card>div>div{border-color:#65392d!important;border-radius:15px!important;background:radial-gradient(ellipse at top,#51432c,#281d1a 80%)!important}\n:root[data-ro-ui-race=orc] .ro-race-card .ro-race-next{border-color:#66392b!important;border-top-color:#d3a879!important;background:linear-gradient(#ac5540,#833326 55%,#61261e)!important;color:#fff0c8!important;box-shadow:inset 0 2px #e8ad6a66,0 5px 0 #291c16!important}\n.ro-face-select{padding-top:max(8px,env(safe-area-inset-top))!important}\n.ro-face-select>div{width:min(94vw,440px)!important}\n.ro-face-select>div>div{padding:12px 14px!important}\n.ro-face-select h1{font-size:clamp(18px,5vw,25px);line-height:1.2;margin:0 0 4px;text-align:center;color:#fff1cd}\n.ro-face-section{font-size:12px;color:#f3ca73;text-align:center;font-weight:800;margin:8px 0 5px}\n.ro-face-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}\n.ro-face-select .ro-face-tile{aspect-ratio:1.12!important;border-radius:14px!important;background:linear-gradient(#62412b,#2c1c13)!important}\n.ro-face-select .ro-face-tile[aria-pressed=true]{border-color:#ffe18b!important;box-shadow:0 0 10px #f5bd4d99,inset 0 0 0 1px #fff2b5}\n.ro-face-select .ro-face-tile[aria-pressed=true]:after{content:'\u2713';position:absolute;right:3px;top:3px;border-radius:50%;background:#df9d28;color:#fff9da;width:20px;height:20px;font-size:15px;font-weight:900}\n:root[data-ro-ui-race=orc] .ro-face-select .ro-face-tile{background:linear-gradient(#4c5031,#251e18)!important;border-radius:8px!important}\n:root[data-ro-ui-race=orc] .ro-face-select .ro-face-tile[aria-pressed=true]{border-color:#dba465!important;box-shadow:0 0 10px #bd563a88}\n.ro-face-select #ro-character-preview{width:100%!important;margin-top:10px;padding:7px!important;border-radius:16px!important}\n.ro-face-select .ro-race-next{margin-top:8px!important;padding:10px 0!important;font-size:18px!important}\n@media(max-height:740px){.ro-face-select>div>div{padding:9px 12px!important}.ro-face-section{margin:5px 0 3px}.ro-face-select .ro-face-tile{aspect-ratio:1.35!important}}\n\n@media(max-height:780px){.ro-face-select{padding-bottom:8px!important}.ro-face-select>div>div{padding:8px 12px!important}.ro-face-select .ro-face-tile{aspect-ratio:1.6!important}.ro-face-select #ro-character-preview>div:first-child{height:100px!important;width:66.67px!important}.ro-face-select .ro-head-scale button{height:24px!important}.ro-face-select h1{font-size:19px!important}.ro-face-select .ro-face-section{margin:4px 0 3px!important}.ro-face-select #ro-character-preview{margin-top:6px!important}}\n\n:root[data-ro-ui-race=orc] .ro-race-card>div{position:relative}\n:root[data-ro-ui-race=orc] .ro-race-card>div:before{content:'';position:absolute;inset:-2px;pointer-events:none;border-radius:22px;background:linear-gradient(135deg,#6b2920 0 26px,transparent 27px) top left,linear-gradient(225deg,#6b2920 0 26px,transparent 27px) top right,linear-gradient(45deg,#6b2920 0 26px,transparent 27px) bottom left,linear-gradient(315deg,#6b2920 0 26px,transparent 27px) bottom right;background-size:42px 42px;background-repeat:no-repeat;z-index:2}\n:root[data-ro-ui-race=orc] .ro-race-card input:not([type=range]):not([type=checkbox]){border-color:#a38b7c!important}\n:root[data-ro-ui-race=orc] .ro-race-card input:focus{border-color:#e1aa65!important;box-shadow:0 0 0 2px #ba704b44}\n:root[data-ro-ui-race=orc] .ro-race-card .ro-face-section{color:#e9c495}\n"; entry.root.appendChild(themeStyle); }
+    if (!themeStyle) { themeStyle = document.createElement("style"); themeStyle.id = "ro-vnext-theme"; themeStyle.textContent = "\n:root[data-ro-ui-race=orc] .ro-race-card>div{border-color:#342823!important;border-radius:22px!important;background:linear-gradient(135deg,#c7b9a3,#605149 25%,#a6927b 49%,#392e2b 72%,#a38d77)!important;box-shadow:0 12px 36px #000a,inset 0 2px #eee6!important}\n:root[data-ro-ui-race=orc] .ro-race-card>div>div{border-color:#65392d!important;border-radius:15px!important;background:radial-gradient(ellipse at top,#51432c,#281d1a 80%)!important}\n.ro-face-select{padding-top:max(8px,env(safe-area-inset-top))!important}\n.ro-face-select>div{width:min(94vw,440px)!important}\n.ro-face-select>div>div{padding:12px 14px!important}\n.ro-face-select h1{font-size:clamp(18px,5vw,25px);line-height:1.2;margin:0 0 4px;text-align:center;color:#fff1cd}\n.ro-face-section{font-size:12px;color:#f3ca73;text-align:center;font-weight:800;margin:8px 0 5px}\n.ro-face-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}\n.ro-face-select .ro-face-tile{aspect-ratio:1.12!important;border-radius:14px!important;background:linear-gradient(#62412b,#2c1c13)!important}\n.ro-face-select .ro-face-tile[aria-pressed=true]{border-color:#ffe18b!important;box-shadow:0 0 10px #f5bd4d99,inset 0 0 0 1px #fff2b5}\n.ro-face-select .ro-face-tile[aria-pressed=true]:after{content:'\u2713';position:absolute;right:3px;top:3px;border-radius:50%;background:#df9d28;color:#fff9da;width:20px;height:20px;font-size:15px;font-weight:900}\n:root[data-ro-ui-race=orc] .ro-face-select .ro-face-tile{background:linear-gradient(#4c5031,#251e18)!important;border-radius:8px!important}\n:root[data-ro-ui-race=orc] .ro-face-select .ro-face-tile[aria-pressed=true]{border-color:#dba465!important;box-shadow:0 0 10px #bd563a88}\n.ro-face-select #ro-character-preview{width:100%!important;margin-top:10px;padding:7px!important;border-radius:16px!important}\n.ro-face-select .ro-race-next{margin-top:8px!important;padding:17px 0!important;font-size:20px!important}\n@media(max-height:740px){.ro-face-select>div>div{padding:9px 12px!important}.ro-face-section{margin:5px 0 3px}.ro-face-select .ro-face-tile{aspect-ratio:1.35!important}}\n\n@media(max-height:780px){.ro-face-select{padding-bottom:8px!important}.ro-face-select>div>div{padding:8px 12px!important}.ro-face-select .ro-face-tile{aspect-ratio:1.6!important}.ro-face-select #ro-character-preview>div:first-child{height:100px!important;width:66.67px!important}.ro-face-select .ro-head-scale button{height:24px!important}.ro-face-select h1{font-size:19px!important}.ro-face-select .ro-face-section{margin:4px 0 3px!important}.ro-face-select #ro-character-preview{margin-top:6px!important}}\n\n:root[data-ro-ui-race=orc] .ro-race-card>div{position:relative}\n:root[data-ro-ui-race=orc] .ro-race-card>div:before{content:'';position:absolute;inset:-2px;pointer-events:none;border-radius:22px;background:linear-gradient(135deg,#6b2920 0 26px,transparent 27px) top left,linear-gradient(225deg,#6b2920 0 26px,transparent 27px) top right,linear-gradient(45deg,#6b2920 0 26px,transparent 27px) bottom left,linear-gradient(315deg,#6b2920 0 26px,transparent 27px) bottom right;background-size:42px 42px;background-repeat:no-repeat;z-index:2}\n:root[data-ro-ui-race=orc] .ro-race-card input:not([type=range]):not([type=checkbox]){border-color:#a38b7c!important}\n:root[data-ro-ui-race=orc] .ro-race-card input:focus{border-color:#e1aa65!important;box-shadow:0 0 0 2px #ba704b44}\n:root[data-ro-ui-race=orc] .ro-race-card .ro-face-section{color:#e9c495}\n"; entry.root.appendChild(themeStyle); }
     c.head = function (step, title, sub) {
       return "<div style='color:var(--ro-ui-edge,#C9963F);font-size:14px;font-weight:700;letter-spacing:.2em'>WOWnarok ONLINE" + (step ? " · " + step + "/" + total : "") + "</div>" +
         "<div style='color:#EBDDBC;font-size:26px;font-weight:800;margin:6px 0 4px'>" + title + "</div>" +
@@ -1083,8 +1090,8 @@ mergeInto(LibraryManager.library, {
           var on = g === idx;
           t.setAttribute("aria-pressed", on ? "true" : "false");
           t.style.boxShadow = on ? "0 0 18px " + halo[idx] + "cc,0 6px 18px #0006" : "0 4px 12px #0005";
-          t.style.filter = on ? "brightness(1.08)" : any ? "brightness(.55) saturate(.7)" : "none";
-          t.style.transform = on ? "scale(1.04)" : any ? "scale(.97)" : "none";
+          t.style.filter = on ? "brightness(1.08)" : "none";   // 2026-12-01 UI 전수조사 "안 고른 카드가 어두워 못 고르는 것처럼 보임" — 빛무리·체크·살짝 키움으로만 구분
+          t.style.transform = on ? "scale(1.04)" : "none";
           var chk = t.querySelector(".ro-gender-check");
           chk.style.opacity = on ? "1" : "0"; chk.style.transform = on ? "scale(1)" : "scale(.4)";
           t.querySelector(".ro-gender-halo").style.opacity = on ? ".85" : ".35";
@@ -1113,6 +1120,57 @@ mergeInto(LibraryManager.library, {
     // 종족 칸(2026-11-10 사용자 시안 Concept/ui/race_select/board4.jpg — "멋들어진 종족 문양, 주변에 약간의 치장, 진영에 어울리는 심플한 패턴 배경, 테두리도 종족 느낌(과하지 않게)",
     //   "설명은 프롤로그 스토리와 연결되는 웅장한 느낌"). 그림 = GPT 2.6(문양·무늬·테두리), 파일 TemplateData/ro-onboarding/race/(WebGLNoUnityLogo 가 복사).
     //   칸 = 진영 무늬 바탕 + 문양 빛무리 + 장식 문양 + 이름·칭호·한 줄 + 얇은 종족 테두리(위에 덮음). 칸 아래 판 = 고른 종족의 맹세(프롤로그 문장).
+    // 종족 선택 '현재 인구수' 띠(2026-12-01 기획 plan_race_population.md, 사용자 시안 A — Concept/ui/race_pop/A_bar.png, 시안 1024 폭 × 약 0.55 = 이 카드 크기).
+    //   띠 제목판(양옆 줄·마름모) + 줄다리기 막대(왼쪽 파랑 인간·오른쪽 붉은 초록 오크, 인원 비율만큼, 한쪽 최소 15%) + 안내 한 줄. 숫자 = window.__roRacePop {h,o}(C# RacePopulationWeb.Show → RoRacePopulation).
+    //   숫자를 못 받았으면 띠 전체를 숨긴다(display none) — 나중에 오면 RoRacePopulation 이 채우고 보인다. 아이콘 = TemplateData/ro-onboarding/race/pop_sun·pop_axe(GPT)
+    c.racePop = function () {
+      var RD = "TemplateData/ro-onboarding/race/";
+      var box = document.createElement("div"); box.id = "ro-race-pop"; box.style.cssText = "display:none;margin:-4px 0 14px;text-align:center";
+      var head = document.createElement("div"); head.style.cssText = "display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px";
+      var line = function (flip) { var l = document.createElement("div"); l.style.cssText = "flex:1;height:2px;max-width:70px;background:linear-gradient(" + (flip ? "90deg" : "270deg") + ",#c9963f,transparent);position:relative"; var d = document.createElement("div"); d.style.cssText = "position:absolute;top:-3px;" + (flip ? "left:-4px" : "right:-4px") + ";width:7px;height:7px;background:#e8b960;transform:rotate(45deg)"; l.appendChild(d); return l; };
+      var plate = document.createElement("div"); plate.textContent = "현재 인구수";
+      plate.style.cssText = "padding:3px 18px;font-size:13px;font-weight:700;color:#F3E4C4;background:#2a1a12;border:1.5px solid #c9963f;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);box-shadow:inset 0 0 0 1px #5a3a1a";
+      head.appendChild(line(false)); head.appendChild(plate); head.appendChild(line(true));
+      // 막대 = 색 칸 두 개(비율, 경계는 비스듬히) + 그 위 글 줄(인간 왼쪽 끝·오크 오른쪽 끝) — 한쪽이 좁아도 글은 잘리지 않게 색과 글을 나눔
+      var bar = document.createElement("div"); bar.style.cssText = "position:relative;height:38px;border-radius:19px;overflow:hidden;border:2.5px solid #e2b04f;box-shadow:0 0 0 1.5px #5a3410,0 3px 6px #0008;background:linear-gradient(180deg,#8a2a22,#5b2a1c 50%,#3f4a1e)";
+      var blue = document.createElement("div"); blue.style.cssText = "position:absolute;left:0;top:0;bottom:0;width:50%;background:linear-gradient(180deg,#3a74e8,#1d3fa6 55%,#16307e);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
+      var gloss = document.createElement("div"); gloss.style.cssText = "position:absolute;left:0;right:0;top:0;height:45%;background:linear-gradient(180deg,#ffffff38,#ffffff00);pointer-events:none";
+      var row = document.createElement("div"); row.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:15px;font-weight:800;color:#fff;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 3px #000";
+      var side = function (isHuman) {
+        var d = document.createElement("div"); d.style.cssText = "display:flex;align-items:center;gap:6px";
+        var ic = document.createElement("img"); ic.src = RD + (isHuman ? "pop_sun.webp" : "pop_axe.webp"); ic.alt = ""; ic.style.cssText = "width:24px;height:24px;flex:none;object-fit:contain;filter:drop-shadow(0 1px 1px #000a)";
+        var tx = document.createElement("span");
+        d.appendChild(ic); d.appendChild(tx); d._tx = tx; return d;
+      };
+      var h = side(true), o = side(false);
+      row.appendChild(h); row.appendChild(o);
+      bar.appendChild(blue); bar.appendChild(gloss); bar.appendChild(row);
+      var hint = document.createElement("div"); hint.textContent = "인원이 적은 진영일수록 싸움이 어려워요 — 고를 때 참고하세요";
+      hint.style.cssText = "margin-top:7px;font-size:12px;color:#EBDDBC;opacity:.9;word-break:keep-all";
+      box.appendChild(head); box.appendChild(bar); box.appendChild(hint);
+      box._paint = function () {
+        var p = window.__roRacePop; if (!p) { box.style.display = "none"; return; }
+        var hh = Math.max(0, p.h | 0), oo = Math.max(0, p.o | 0), t = hh + oo;
+        var fr = t > 0 ? hh / t : 0.5; fr = Math.min(0.85, Math.max(0.15, fr));   // 한쪽 최소 15%
+        blue.style.width = "calc(" + (fr * 100).toFixed(1) + "% + 6px)";   // 비스듬한 경계(12px)의 가운데가 비율 자리에 오게
+        var fmt = function (n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); };
+        h._tx.textContent = "인간 " + fmt(hh) + "명"; o._tx.textContent = "오크 " + fmt(oo) + "명";
+        box.style.display = "";
+      };
+      box._paint();
+      // 숫자 = 얼굴 서버 GET /account/population → {"human":n,"orc":n}(서버 82beea165, 로그인 없이·60초 캐시). 엔진보다 먼저 뜨는 카드라 웹에서 직접 묻는다.
+      //   30초 안에 받은 값이 있으면 다시 안 묻는다. 404(운영에 아직 없음)·429·503·응답 없음·4초 넘김 = 띠 숨김 그대로
+      if (!(window.__roRacePopAt && Date.now() - window.__roRacePopAt < 30000))
+      {
+        var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 4000);
+        fetch("face.txt", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.text(); })
+          .then(function (t) { return fetch(t.trim().replace(/\/+$/, "") + "/account/population", { cache: "no-store", signal: ctl ? ctl.signal : undefined }); })
+          .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+          .then(function (j) { if (j && typeof j.human === "number" && typeof j.orc === "number") { window.__roRacePop = { h: j.human, o: j.orc }; window.__roRacePopAt = Date.now(); box._paint(); } })
+          .catch(function () {}).then(function () { clearTimeout(to); });
+      }
+      return box;
+    };
     c.raceTiles = function (get, set) {
       var RD = "TemplateData/ro-onboarding/race/";
       var info = [
@@ -1153,16 +1211,15 @@ mergeInto(LibraryManager.library, {
       // 카드 글은 카드 폭(cqw)에 맞춘다 — 화면이 낮으면 카드가 46vh 에 묶여 좁아지는데 글은 화면 폭(vw) 기준이라, 폭 365px 에서 부제가 두 줄로 꺾여 문장 그림을 덮었다(QA v0.1.224). 부제는 한 줄 고정, cqw 를 모르는 브라우저는 앞의 vw 값 그대로
       info.forEach(function (item, idx) {
         var tile = document.createElement("button"); tile.type = "button"; tile.className = "ro-race-tile";
-        tile.style.cssText = "position:relative;flex:1;min-width:0;aspect-ratio:5/7;container-type:inline-size;max-height:46vh;padding:0;border:0;border-radius:12px;overflow:hidden;color:#F6E6C5;cursor:pointer;font-family:inherit;" +
+        tile.style.cssText = "position:relative;flex:1;min-width:0;aspect-ratio:5/8;container-type:inline-size;max-height:52vh;padding:0;border:0;border-radius:12px;overflow:hidden;color:#F6E6C5;cursor:pointer;font-family:inherit;" +
           "background:#000 url(" + RD + "pattern_" + item.key + ".webp) center/128px repeat;transition:box-shadow .15s,filter .18s,transform .18s";
         tile.innerHTML =
-          "<span aria-hidden='true' style='position:absolute;inset:0;background:linear-gradient(180deg,transparent 52%,#0E0905e6 82%)'></span>" +
+          "<span aria-hidden='true' style='position:absolute;inset:0;background:linear-gradient(180deg,transparent 58%,#0E0905e6 88%)'></span>" +
           "<span class='ro-race-halo' aria-hidden='true' style='position:absolute;left:50%;top:31%;width:72%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle," + item.glow + " 0,transparent 66%);transition:opacity .18s'></span>" +
           "<img alt='' draggable='false' style='position:absolute;left:50%;top:31%;width:72%;max-height:44%;object-fit:contain;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 6px #0009)' src='" + RD + "emblem_" + item.key + ".webp'>" +
-          "<span style='position:absolute;left:0;right:0;bottom:15%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 10px'>" +
+          "<span style='position:absolute;left:0;right:0;bottom:8%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 10px'>" +
             "<span style='font-size:clamp(20px,6.4vw,28px);font-size:clamp(15px,14cqw,28px);font-weight:900;text-shadow:0 2px 0 #000c,0 0 6px #000a'>" + item.name + "</span>" +
-            "<span style='font-size:clamp(12px,3.5vw,15px);font-size:clamp(9px,9.5cqw,15px);white-space:nowrap;font-weight:800;color:" + item.edge + ";text-shadow:0 1px 0 #000c'>" + item.title + "</span>" +
-            "<span style='font-size:clamp(10px,2.7vw,12px);font-size:clamp(9px,7.6cqw,12px);color:#E1D2B8;line-height:1.22;text-shadow:0 1px 0 #000c'>" + item.desc + "</span></span>" +
+            "<span style='font-size:clamp(12px,3.5vw,15px);font-size:clamp(9px,9.5cqw,15px);white-space:nowrap;font-weight:800;color:" + item.edge + ";text-shadow:0 1px 0 #000c'>" + item.title + "</span></span>" +   // 2026-12-01 사용자 "빛의 왕국 기사단까지만 넣고 아래 설명까지 다 꺼 놔" — 설명 줄(desc) 뺌
           "<img alt='' draggable='false' aria-hidden='true' style='position:absolute;" + FRAME_FIT[item.key] + ";pointer-events:none' src='" + RD + "frame_" + item.key + ".webp'>" +
           "<span class='ro-race-check' aria-hidden='true' style='position:absolute;right:9%;top:6%;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:" + item.edge + ";color:#2E2018;font-size:18px;font-weight:900;border:2px solid #2E2018;box-shadow:0 2px 6px #0007;transition:transform .18s,opacity .18s'>✓</span>";
         // 종족 외침(2026-11-11 사용자 "종족 선택할 때도 성우 사운드") — race_voice/<human|orc>.mp3(사운드 세션), 다시 누르면 앞 소리를 끊고 새로.
@@ -1178,7 +1235,7 @@ mergeInto(LibraryManager.library, {
         };
         tiles.push(tile); row.appendChild(tile);
       });
-      wrap.appendChild(row); wrap.appendChild(oath);
+      wrap.appendChild(row);   // 2026-12-01 사용자 "종족 선택 밑에 설명 문구들 더 꺼 둔다" — 고른 종족의 맹세 판(외침·이야기 글)은 붙이지 않는다(되살리려면 wrap.appendChild(oath))
       paint(); return wrap;
     };
     // 빨간 오류 줄
@@ -1207,7 +1264,7 @@ mergeInto(LibraryManager.library, {
       // 눈 버튼(2026-11-19 사용자 "눈 뜨기 버튼으로 누르는 비번을 보이게 하는 옵션도 넣자") — 기본은 가림, 누르면 숫자가 보이고 다시 누르면 가림.
       //   입력칸은 그대로 password(투명)라 칸 안 글자만 바뀐다. pointerdown·mousedown 을 막아 휴대폰 키보드가 닫히지 않게(포커스 유지). 탭을 떠나면(document.hidden)·단계가 바뀌면(paint.hide) 다시 가림
       var shown = false, eye = document.createElement("button"); eye.type = "button";
-      eye.style.cssText = "position:relative;z-index:3;align-self:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#fff2d11a;color:#e7c99d;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent";
+      eye.style.cssText = "position:relative;z-index:3;align-self:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#fff2d11a;color:#e7c99d;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent";
       var eyeOpen = "<svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg>";
       var eyeShut = "<svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 10c2.2 3 5.4 5 9 5s6.8-2 9-5'/><path d='M6.5 13.6 5 16M12 15v3M17.5 13.6 19 16'/></svg>";
       var syncEye = function () { eye.innerHTML = shown ? eyeOpen : eyeShut; eye.setAttribute("aria-pressed", shown ? "true" : "false"); eye.setAttribute("aria-label", shown ? "비밀번호 가리기" : "비밀번호 보기"); eye.style.color = shown ? "#ffdb75" : "#e7c99d"; };
@@ -1947,12 +2004,12 @@ mergeInto(LibraryManager.library, {
     keepRow.appendChild(keepBox); keepRow.appendChild(keepMark); keepRow.appendChild(keepText);
     c.card.appendChild(keepRow);
     var btn = c.mainBtn(pinReset ? "새 비밀번호 정하기" : "로그인하고 입장");
-    btn.style.cssText = "width:100%;padding:15px 6px;border:3px solid #d7891b;border-top-color:#fff1a9;border-radius:18px;background:linear-gradient(#ffe78a,#ffc336 48%,#efa214);color:#452108;box-shadow:inset 0 2px #fff8,0 5px 0 #793b0d,0 7px 10px #0004;cursor:pointer;font-family:inherit;font-weight:900;font-size:23px";
+    btn.style.cssText = "width:100%;padding:27px 6px;border:3px solid #b8480a;border-top-color:#ffd3a0;border-radius:18px;background:linear-gradient(#ffb15c,#ff8a1f 48%,#e2600a);color:#3d1402;box-shadow:inset 0 2px #fff6,0 5px 0 #7a2e06,0 7px 10px #0004;cursor:pointer;font-family:inherit;font-weight:900;font-size:23px";
     btn.onclick = go; c.card.appendChild(btn);
     var create = c.mainBtn("신규 유저 만들기");
     // 2026-11-11 사용자 "로그인하고 입장·신규 유저 버튼 크기 동일하게, 신규 유저는 파란색 쾌청한 버튼으로" — 크기는 로그인 버튼과 같고 색만 하늘~코발트 입체(누르면 내려앉음)
     create.className = "ro-login-new";
-    create.style.cssText = "display:block;width:100%;margin:8px 0 0;padding:15px 6px;border:3px solid #7a5bc9;border-top-color:#f1eaff;border-radius:18px;background:linear-gradient(#e6dbff,#c3abf5 48%,#9a7be3);color:#2e1566;text-shadow:0 1px 0 #f3edff;box-shadow:inset 0 2px #ffffffa0,0 5px 0 #5a3ea6,0 7px 10px #0004;cursor:pointer;font-family:inherit;font-weight:900;font-size:23px;transition:transform .08s,box-shadow .08s";
+    create.style.cssText = "display:block;width:100%;margin:8px 0 0;padding:27px 6px;border:3px solid #7a5bc9;border-top-color:#f1eaff;border-radius:18px;background:linear-gradient(#e6dbff,#c3abf5 48%,#9a7be3);color:#2e1566;text-shadow:0 1px 0 #f3edff;box-shadow:inset 0 2px #ffffffa0,0 5px 0 #5a3ea6,0 7px 10px #0004;cursor:pointer;font-family:inherit;font-weight:900;font-size:23px;transition:transform .08s,box-shadow .08s";
     // 신규 = 유령 프롤로그부터(2026-11-27 사용자 "로그인 카드에서 신규 유저 만들기를 누르면 유령 프롤로그부터") — 카드를 닫고 로딩을 띄운 뒤 C# NetSession.OnHtmlGhostIntro
     //   (월드를 열고 GhostIntro.Begin — 기획 세션). 끝은 RoGhostIntroDone → 종족 선택부터 지금 생성 흐름. 이미 본 기기(ro_ghost_done)여도 버튼으로 누르면 다시 보여 준다
     create.onclick = function () {
@@ -2151,7 +2208,7 @@ mergeInto(LibraryManager.library, {
       entry.root.appendChild(css);
     }
 
-    c.card.innerHTML = opts.resume ? c.raceShell(6, "목소리 확인", "얼굴을 고르는 동안 목소리가 만들어졌어요") : c.raceShell(opts.step || 6, REC_TITLE, "", opts.total);   // 새 계정 흐름은 5 / 7(2026-11-10), 부제는 뺌(2026-11-16 사용자)
+    c.card.innerHTML = opts.resume ? c.raceShell(6, "목소리 확인", "") : c.raceShell(opts.step || 6, REC_TITLE, "", opts.total);   // 새 계정 흐름은 5 / 7(2026-11-10), 부제는 뺌(2026-11-16 사용자)
     // 동의 — 문구 아래 '동의하고 녹음'을 눌러야 녹음 버튼이 켜진다
     // 짧은 한 줄 + '자세히'를 누르면 펼쳐지는 설명(2026-11-09 사용자 "설명 부분 펼쳐서 열거나 간략하게")
     var consentBox = document.createElement("details"); consentBox.className = "ro-voice-box ro-voice-more";
@@ -2233,7 +2290,6 @@ mergeInto(LibraryManager.library, {
       st.phase = "error";
       stage.innerHTML = "";
       var e = document.createElement("div"); e.className = "ro-voice-err"; e.textContent = msg; stage.appendChild(e);
-      var h = document.createElement("div"); h.className = "ro-voice-hint"; h.textContent = "목소리 없이 시작해도 나중에 게임에는 지장이 없어요"; stage.appendChild(h);
       c.shake();
       var r = allowRedo !== false ? redoBtn() : null;
       setActions(r ? [r] : []);
@@ -2504,7 +2560,8 @@ mergeInto(LibraryManager.library, {
       var paint = function () { plays.forEach(function (b) { var on = st.playing === b.line, ld = on && st.loading === b.line, ico = b.querySelector(".ro-voice-ico"); b.setAttribute("aria-pressed", on ? "true" : "false"); if (ld) ico.innerHTML = "<img class='ro-spin' alt='' src='" + window.__roSpin + "'>"; else ico.textContent = on ? "■" : "▶"; }); };
       lines.forEach(function (l) {
         var b = document.createElement("button"); b.type = "button"; b.className = "ro-voice-play"; b.line = l.id;
-        b.innerHTML = "<span class='ro-voice-ico' aria-hidden='true'>▶</span><span>" + l.name + "</span><span class='ro-voice-say'>" + l.say + "</span>";
+        b.innerHTML = "<span class='ro-voice-ico' aria-hidden='true'>▶</span><span></span><span class='ro-voice-say'></span>";
+        b.children[1].textContent = l.name; b.children[2].textContent = l.say;   // l.say 에 손님이 친 이름이 들어간다 — 글자로만(2026-12-01 보안 감사 F)
         b.setAttribute("aria-label", l.name + " 듣기");
         b.onclick = function () {
           if (st.loading === l.id) return;   // 받는 중 연타 무시
@@ -2914,7 +2971,8 @@ mergeInto(LibraryManager.library, {
           if (stale()) return null;
           var blob = blobs[0], ob = blobs[1];
           sent = ob ? new Blob([blob, ob], { type: blob.type || "image/jpeg" }) : blob;
-          startUrl = b + "/face/start?race=" + race + "&gender=" + gender + "&detail=" + detail + (acc ? "&acc=" + acc : "") +
+          var pass = fq.pass; if (pass) { fq.pass = ""; faceStopTimers(); faceMark(); }   // 입장권은 생성을 시작하며 쓴다 — 이 뒤로 '아직 있음'은 그만
+          startUrl = b + "/face/start?race=" + race + "&gender=" + gender + "&detail=" + detail + (acc ? "&acc=" + acc : "") + (pass ? "&pass=" + encodeURIComponent(pass) : "") +
             (ob ? "&olen=" + ob.size + (outfit.memo ? "&memo=" + encodeURIComponent(outfit.memo.slice(0, 60)) : "")
               : outfit && outfit.memo ? "&otext=1&memo=" + encodeURIComponent(outfit.memo.slice(0, 60)) : "");   // 말로 설명 — 사진 없이 글만
           return post();
@@ -3047,19 +3105,117 @@ mergeInto(LibraryManager.library, {
         .then(function (r) { return r.ok ? r.json() : {}; })
         .then(function (j) { if (j) { svcOff.face = j.face === "off"; svcOff.voice = j.voice === "off"; } clearTimeout(t); done(); }, function () { clearTimeout(t); done(); });
     });
+    // ── 사진 커스텀 입장 줄(2026-12-01 사용자 "캐릭터 생성에서 사진 커스텀을 고르면 동시에 몰리지 않게 대기 줄", 얼굴 서버 ebedf49c9) ──
+    //   '나만의 캐릭터'를 누르는 순간 POST /face/enter → go 면 바로 사진 단계(입장권 pass — /face/start 에 &pass= 로 줄 없이 생성),
+    //   아니면 대기 카드("대기 N번째 · 약 M초" + [뒤로 가기(랜덤 생성)]) 에서 5초마다 GET ?ticket= 로 물어 차례가 오면 사진 단계로.
+    //   사진 단계 동안 20초마다 GET ?pass= ('아직 있음', 45초 안 물으면 서버가 버림), 404 = 입장권이 사라짐 → 다시 입장.
+    //   뒤로 가기·랜덤으로 바꾸기·창 닫기 = POST /face/enter/cancel(안 부르면 45초 동안 자리를 막는다). 429 = 줄 가득, 503 = 지금처럼 막힘 안내.
+    //   얼굴 서버가 /face/enter 를 모르면(옛 서버·연결 실패) 예전처럼 바로 사진 단계 — /face/start 의 202 줄 서기 그대로(하위 호환)
+    var fq = { pass: "", ticket: "", hb: 0, poll: 0, waitCard: false, ui: null };
+    var faceStopTimers = function () { if (fq.hb) clearInterval(fq.hb); if (fq.poll) clearTimeout(fq.poll); fq.hb = fq.poll = 0; };
+    var faceMark = function () { getBase().then(function (b) { window.__roFaceEnterNow = { base: b, pass: fq.pass, ticket: fq.ticket }; }); };
+    var faceEnterCancel = function () {
+      var q = fq.pass ? "pass=" + encodeURIComponent(fq.pass) : fq.ticket ? "ticket=" + encodeURIComponent(fq.ticket) : "";
+      faceStopTimers(); fq.pass = fq.ticket = ""; fq.waitCard = false; fq.ui = null;
+      if (!q) return;
+      faceMark();
+      getBase().then(function (b) { return fetch(b + "/face/enter/cancel?" + q, { method: "POST", headers: RoEntryUI().devHeaders({}), keepalive: true }); }).catch(function () {});
+    };
+    if (!window.__roFaceEnterHide) {   // 탭을 닫거나 다른 곳으로 가면 자리를 바로 돌려준다(sendBeacon — 머리 없이 ticket·pass 만)
+      window.__roFaceEnterHide = 1;
+      window.addEventListener("pagehide", function () {
+        var f = window.__roFaceEnterNow; if (!f || !f.base || !(f.pass || f.ticket)) return;
+        try { navigator.sendBeacon(f.base + "/face/enter/cancel?" + (f.pass ? "pass=" + encodeURIComponent(f.pass) : "ticket=" + encodeURIComponent(f.ticket))); } catch (_) {}
+      });
+    }
+    var faceSecs = function (sec) { sec = Math.max(0, Math.round(+sec || 0)); return sec > 60 ? "약 " + Math.ceil(sec / 60) + "분" : "약 " + sec + "초"; };
+    // 대기 카드 — 이미 떠 있으면 숫자만 바꾼다
+    var showFaceWait = function (pos, wait) {
+      var line = "대기 " + Math.max(1, +pos || 1) + "번째 · " + faceSecs(wait);
+      if (fq.waitCard && fq.ui && fq.ui.isConnected) { fq.ui.textContent = line; return; }
+      stopCam();
+      fq.waitCard = true;
+      c.card.innerHTML = c.raceShell(6, "사진 커스텀 대기 중", "", 8);
+      c.anim();
+      var big = document.createElement("div");
+      big.style.cssText = "margin:22px 0 10px;font-size:24px;font-weight:900;color:#ffe18b;text-align:center;text-shadow:0 2px #3b1c0b;overflow-wrap:anywhere";
+      big.textContent = line; fq.ui = big;
+      var note = document.createElement("div");
+      note.style.cssText = "margin:0 0 18px;font-size:14px;line-height:1.5;color:#EBDDBC;text-align:center;overflow-wrap:anywhere";
+      note.textContent = "뒤로 가서 랜덤 생성을 고르면 바로 시작할 수 있어요";
+      var rnd = c.mainBtn("뒤로 가기(랜덤 생성)"); rnd.type = "button";
+      rnd.onclick = function () { faceEnterCancel(); st.mode = "preset"; invalidatePhoto(); st.noPhoto = true; st.photoNotice = ""; afterPhoto(); };
+      c.card.appendChild(big); c.card.appendChild(note); c.card.appendChild(rnd);
+      c.card.appendChild(c.stepBack(function () { faceEnterCancel(); askFace(); }));   // 뒤로가기 = '어떻게 만들까요?'
+    };
+    var faceNote = function (text) {   // '어떻게 만들까요?' 카드에 한 줄 안내(줄 가득·막힘)
+      var old = c.card.querySelector(".ro-face-enter-note"); if (old) old.remove();
+      var n = document.createElement("div"); n.className = "ro-face-enter-note";
+      n.style.cssText = "margin-top:14px;font-size:14px;line-height:1.5;color:#ffd9a0;text-align:center;overflow-wrap:anywhere";
+      n.textContent = text;
+      var bk = c.card.querySelector(".ro-step-back"); if (bk) bk.before(n); else c.card.appendChild(n);
+    };
+    var faceEnter;   // 아래에서 정함(서로 부름)
+    var faceGo = function (j, quiet) {
+      faceStopTimers(); fq.ticket = ""; fq.pass = (j && j.pass) || "";
+      faceMark();
+      if (fq.pass) fq.hb = setInterval(function () {   // 사진 단계 동안 '아직 있음'
+        if (!fq.pass) { faceStopTimers(); return; }
+        getBase().then(function (b) { return fetch(b + "/face/enter?pass=" + encodeURIComponent(fq.pass), { cache: "no-store", headers: RoEntryUI().devHeaders({}) }); })
+          .then(function (r) { if (r.status === 404 && fq.pass) { fq.pass = ""; faceStopTimers(); faceEnter(true); } }).catch(function () {});
+      }, 20000);
+      if (!quiet || fq.waitCard) { fq.waitCard = false; fq.ui = null; showPhoto(); }
+    };
+    var facePoll = function () {
+      if (fq.poll) clearTimeout(fq.poll);
+      fq.poll = setTimeout(function () {
+        fq.poll = 0;
+        if (!fq.ticket) return;
+        getBase().then(function (b) { return fetch(b + "/face/enter?ticket=" + encodeURIComponent(fq.ticket), { cache: "no-store", headers: RoEntryUI().devHeaders({}) }); })
+          .then(function (r) {
+            if (!fq.ticket) return;
+            if (r.status === 404) { fq.ticket = ""; faceEnter(true); return; }   // 표가 사라짐 — 같은 기기는 다시 서면 원래 자리를 돌려받는다
+            if (!r.ok) { facePoll(); return; }
+            return r.json().then(function (j) { if (!fq.ticket) return; if (j && j.go) faceGo(j, true); else { showFaceWait(j && j.pos, j && j.wait); facePoll(); } });
+          }).catch(function () { facePoll(); });
+      }, 5000);
+    };
+    // 입장 — quiet = 사진 단계에서 입장권이 사라져 다시 설 때(바로 차례면 사진 단계 그대로, 줄이면 대기 카드로)
+    faceEnter = function (quiet, tries) {
+      tries = tries || 0;
+      getBase().then(function (b) { return fetch(b + "/face/enter", { method: "POST", headers: RoEntryUI().devHeaders({}) }); })
+        .then(function (r) {
+          // 429 = 줄 가득(20명) 또는 잠깐 넘친 질문(PC방처럼 한 주소에 여럿, 서버 3f84f2e45) — 처음 누른 것은 2초 뒤 한 번 더 물어 보고 그래도면 안내,
+          //   대기·사진 단계에서 다시 서는 중(quiet)이면 5초 뒤 다시(안내 없이 — 예전엔 그대로 멈춰 대기 카드가 안 바뀌었다)
+          if (r.status === 429) {
+            if (quiet) { setTimeout(function () { if (fq.waitCard || st.mode === "custom") faceEnter(true); }, 5000); return; }
+            if (tries < 1) { setTimeout(function () { faceEnter(false, tries + 1); }, 2000); return; }
+            faceNote("지금 사람이 많아요 — 랜덤 캐릭터로 바로 시작하거나 잠시 뒤 다시 해 주세요"); return;
+          }
+          if (r.status === 503) { if (!quiet) faceNote("생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작해 주세요"); return; }
+          if (!r.ok) { if (!quiet) showPhoto(); return; }   // 줄을 모르는 옛 얼굴 서버 — 예전처럼
+          return r.json().then(function (j) {
+            if (j && j.go) { faceGo(j, quiet); return; }
+            fq.ticket = (j && j.ticket) || ""; faceMark();
+            if (!fq.ticket) { if (!quiet) showPhoto(); return; }
+            showFaceWait(j.pos, j.wait); facePoll();
+          });
+        }).catch(function () { if (!quiet) showPhoto(); });
+    };
     var askFace = function () {
       if (!svcReady.done) { svcReady.then(function () { svcReady.done = true; askFace(); }); return; }
+      faceEnterCancel();   // 사진 단계·대기 카드에서 돌아왔으면 자리를 돌려준다
       if (svcOff.face) { stopCam(); invalidatePhoto(); st.noPhoto = true; st.photoNotice = ""; afterPhoto(); return; }   // 얼굴 만들기 꺼짐 = '기본 얼굴로'를 누른 것과 같은 길
       stopCam();
       // 2026-11-21 사용자 "얼굴·사운드를 나눠 물었는데 통합 — 나만의 캐릭터 or 기본 캐릭터, 버튼 두 개로" — 나만의 = 얼굴 사진 → 바로 녹음(목소리 물음 없음),
       //   기본 = 사진·녹음 없이 기본 얼굴 고르기로(예전 '기본 얼굴로' + '기본 목소리로'를 한 번에) → 2026-11-21 '랜덤 캐릭터' = 기본 머리 셋 중 무작위, 고르기 화면 없음
       st.mode = null;
-      c.card.innerHTML = c.raceShell(5, "어떻게 만들까요?", "", 7);
+      c.card.innerHTML = c.raceShell(5, "어떻게 만들까요?", "", 8);
       c.anim();
       var make = c.mainBtn("나만의 캐릭터"); make.type = "button"; make.classList.add("ro-race-next");
-      make.onclick = function () { st.mode = "custom"; showPhoto(); };
+      make.onclick = function () { st.mode = "custom"; if (fq.pass) showPhoto(); else faceEnter(false); };   // 입장 줄(사진 커스텀 대기)
       var no = c.defaultFaceBtn("랜덤 캐릭터"); no.classList.add("ro-face-ask-skip");
-      no.onclick = function () { st.mode = "preset"; invalidatePhoto(); st.noPhoto = true; st.photoNotice = ""; afterPhoto(); };
+      no.onclick = function () { faceEnterCancel(); st.mode = "preset"; invalidatePhoto(); st.noPhoto = true; st.photoNotice = ""; afterPhoto(); };
       askTiles([[make, "<rect x='6' y='16' width='52' height='38' rx='7'/><path d='M22 16 l5 -7 h10 l5 7'/><circle cx='32' cy='35' r='10'/>", "나만의<br>캐릭터", "TemplateData/ro-onboarding/make/make_custom.webp"],
                 [no, "<circle cx='32' cy='32' r='24'/><circle cx='24' cy='28' r='2.5' fill='currentColor'/><circle cx='40' cy='28' r='2.5' fill='currentColor'/><path d='M22 40 q10 9 20 0'/>", "랜덤<br>캐릭터", "TemplateData/ro-onboarding/make/make_random.webp"]]);   // 마법 거울 = 내 얼굴로 / 마법 모자 = 무작위(시안 C)
       c.card.appendChild(c.stepBack(showPin));   // 뒤로가기 = 3 비밀번호
@@ -3068,7 +3224,7 @@ mergeInto(LibraryManager.library, {
     showPhoto = function () {
       stopCam();
       lowPower(true);
-      c.card.innerHTML = c.raceShell(5, "얼굴 사진", "원하는 얼굴 이미지를 넣어 주세요", 7);
+      c.card.innerHTML = c.raceShell(6, "얼굴 사진", "", 8);
       c.anim();
       var detailBox = document.createElement("label");
       detailBox.style.cssText = "display:flex;align-items:center;gap:10px;color:#EBDDBC;font-size:16px;padding:6px 0;cursor:pointer";
@@ -3106,9 +3262,9 @@ mergeInto(LibraryManager.library, {
           ".ro-deco-tile{position:relative;box-sizing:border-box;width:100%;margin:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:12px;border:2px solid #6b4426;" +
           "background:linear-gradient(#4a2f1e,#2a1a11);box-shadow:inset 0 2px #ffffff12,0 3px 0 #1a0f09;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:6px 2px;color:#e6d3ae;container-type:inline-size}" +
           ".ro-deco-plate{width:min(50px,100%);aspect-ratio:1;border-radius:12px;overflow:hidden;background:radial-gradient(circle at 50% 42%,#f6ead0 0,#e6d2a6 60%,#cdb07a 100%);" +
-          "box-shadow:inset 0 -3px 0 #a9874f,0 2px 4px #0006;display:flex;align-items:center;justify-content:center;filter:saturate(.75) brightness(.86)}" +
+          "box-shadow:inset 0 -3px 0 #a9874f,0 2px 4px #0006;display:flex;align-items:center;justify-content:center}" +
           ".ro-deco-plate i{display:block;width:84%;height:84%;background:url(TemplateData/ro-onboarding/face_deco.webp) 0 0/500% 200% no-repeat}" +
-          ".ro-deco-nm{margin-top:5px;font-size:11.5px;font-size:min(11.5px,26cqi);white-space:nowrap;font-weight:800;letter-spacing:-.04em;line-height:1.15;text-align:center;min-height:2.3em;display:flex;align-items:center}" +
+          ".ro-deco-nm{margin-top:5px;font-size:12.5px;font-size:max(12px,min(13px,28cqi));white-space:nowrap;font-weight:800;letter-spacing:-.04em;line-height:1.15;text-align:center;min-height:2.3em;display:flex;align-items:center}" +
           ".ro-deco-tile.ro-deco-on{border:3px solid #ffe18b;padding:5px 1px;background:linear-gradient(#8a5a33,#5a3720);box-shadow:0 0 14px #f5bd4daa,inset 0 0 0 1px #fff2b5,0 3px 0 #1a0f09;color:#fff6dc}" +
           ".ro-deco-on .ro-deco-plate{filter:none;box-shadow:inset 0 -3px 0 #a9874f,0 0 0 3px #f5bd4d,0 2px 6px #0007}.ro-deco-on .ro-deco-nm{color:#ffe9a8}" +
           ".ro-deco-on::after{content:'\\2713';position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffd36b,#df9d28 70%);" +
@@ -3116,7 +3272,7 @@ mergeInto(LibraryManager.library, {
         document.head.appendChild(decoCss);
       }
       var accBox = document.createElement("div");
-      accBox.innerHTML = "<div class='ro-deco-head'><b>얼굴 꾸미기</b><small>(여러 개 골라도 돼요)</small></div><div class='ro-deco-note'>다시 누르면 빠져요</div>";
+      accBox.innerHTML = "<div class='ro-deco-head'><b>얼굴 꾸미기</b></div>";
       var accGrid = document.createElement("div"); accGrid.className = "ro-deco-grid"; accBox.appendChild(accGrid);
       var accChips = {};
       var paintChip = function (chip, on) {
@@ -3258,10 +3414,9 @@ mergeInto(LibraryManager.library, {
         // 넣었으면 칸만 초록 테두리 + 초록 체크(2026-11-24·25 사용자 "도형으로, 녹색으로, 얌전하게" 시안 A) — 이제 넘어가지 않고 그대로 머문다(2026-11-27)
         box.style.borderColor = st.thumb ? "#4fe36a" : ""; box.style.boxShadow = st.thumb ? "0 0 10px rgba(79,227,106,.45)" : "";
         if (st.thumb) box.innerHTML = "<span style='display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#3fd65c;color:#fff;font-size:24px;font-weight:900'>&#10003;</span>" +
-          "<span style='font-size:15px;font-weight:700;color:#bff5c8'>얼굴 사진을 넣었어요</span><span style='font-size:13px;opacity:.8'>꾸미기를 고른 뒤 아래 버튼 · 사진을 바꾸려면 다시 넣기</span>";
+          "<span style='font-size:15px;font-weight:700;color:#bff5c8'>얼굴 사진을 넣었어요</span>";
         else box.innerHTML = "<svg width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='var(--ro-ui-edge,#C9963F)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'>" +
-          "<rect x='6' y='16' width='52' height='38' rx='6'/><path d='M22 16 l5 -7 h10 l5 7'/><circle cx='32' cy='35' r='10'/></svg>" +
-          "<span style='font-size:16px;font-weight:700'>얼굴이 정면으로 잘 보이면 좋아요</span>";
+          "<rect x='6' y='16' width='52' height='38' rx='6'/><path d='M22 16 l5 -7 h10 l5 7'/><circle cx='32' cy='35' r='10'/></svg>";
         buttons([{ text: "셀카 찍기", fn: shoot }, { text: "이미지 넣기", fn: pick }]);
       };
       c.card.appendChild(box); c.card.appendChild(err); c.card.appendChild(row);
@@ -3288,10 +3443,6 @@ mergeInto(LibraryManager.library, {
         skip.style.cssText += ";margin-top:10px;font-size:16px;background:rgba(201,150,63,.12);color:#EBDDBC;clip-path:none;border:2px solid #C9963F;border-radius:12px;box-shadow:none;opacity:1";
         skip.onclick = function () { invalidatePhoto(); st.noPhoto = true; st.photoNotice = ""; if (st.started) useDefaultFace(); else afterPhoto(); };
         c.card.appendChild(skip);
-        var skipHint = document.createElement("div");
-        skipHint.textContent = "기본 얼굴 중에서 고릅니다";
-        skipHint.style.cssText = "color:#EBDDBC;opacity:.7;font-size:12px;text-align:center;margin-top:4px";
-        c.card.appendChild(skipHint);
       }
       idle();
       if (!st.started) {   // 사진을 넣기 전엔 숨겨 두고, 넣으면 그 자리에서 보인다(카드를 다시 그리지 않아 고른 꾸미기·스크롤이 그대로)
@@ -3313,7 +3464,7 @@ mergeInto(LibraryManager.library, {
     var showOutfit = function () {
       stopCam();
       c = RoCard(0);
-      c.card.innerHTML = c.raceShell(5, "의상", "입고 싶은 옷 사진을 넣거나 글로 설명해 주세요", 7);
+      c.card.innerHTML = c.raceShell(7, "의상", "", 8);
       c.anim();
       var o = st.outfit || { file: null, memo: "" };
       var box = document.createElement("div");
@@ -3326,8 +3477,7 @@ mergeInto(LibraryManager.library, {
           ? "<span style='display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#3fd65c;color:#fff;font-size:24px;font-weight:900'>&#10003;</span>" +
             "<span style='font-size:15px;font-weight:700;color:#bff5c8'>의상 사진을 넣었어요</span><span style='font-size:13px;opacity:.8'>아래 '보이스 생성'을 눌러 주세요 · 바꾸려면 다시 넣기</span>"
           : "<svg width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='var(--ro-ui-edge,#C9963F)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'>" +
-            "<path d='M22 8 l-14 8 l5 12 l6 -3 v31 h26 v-31 l6 3 l5 -12 l-14 -8 q-5 6 -10 6 q-5 0 -10 -6 z'/></svg>" +
-            "<span style='font-size:16px;font-weight:700'>옷 전체가 잘 보이면 좋아요</span>";
+            "<path d='M22 8 l-14 8 l5 12 l6 -3 v31 h26 v-31 l6 3 l5 -12 l-14 -8 q-5 6 -10 6 q-5 0 -10 -6 z'/></svg>";
       };
       var mk = function (capture) {
         var i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.style.display = "none";
@@ -3375,9 +3525,7 @@ mergeInto(LibraryManager.library, {
       skip.classList.remove("ro-race-next");
       skip.style.cssText += ";margin-top:10px;font-size:16px;background:rgba(201,150,63,.12);color:#EBDDBC;clip-path:none;border:2px solid #C9963F;border-radius:12px;box-shadow:none;opacity:1";
       skip.onclick = function () { go(false); };
-      var skipHint = document.createElement("div"); skipHint.textContent = "기본 의상 그대로 입어요";
-      skipHint.style.cssText = "color:#EBDDBC;opacity:.7;font-size:12px;text-align:center;margin-top:4px";
-      c.card.appendChild(box); c.card.appendChild(row); c.card.appendChild(memo); c.card.appendChild(voiceBtn); c.card.appendChild(skip); c.card.appendChild(skipHint);   // 글 칸은 '글로 설명' 아래에 펼쳐진다
+      c.card.appendChild(box); c.card.appendChild(row); c.card.appendChild(memo); c.card.appendChild(voiceBtn); c.card.appendChild(skip);   // 글 칸은 '글로 설명' 아래에 펼쳐진다
       c.card.appendChild(c.stepBack(function () { showPhoto(); }));   // 뒤로가기 = 얼굴 사진
       paint();
     };
@@ -3385,7 +3533,7 @@ mergeInto(LibraryManager.library, {
     // ── 3 이름(= 아이디) ──
     showName = function () {
       c.wrap.classList.remove("ro-race-card");
-      c.card.innerHTML = c.raceShell(3, "당신의 이름은?", "모험에서 불릴 이름을 정해 주세요", 7);
+      c.card.innerHTML = c.raceShell(3, "당신의 이름은?", "", 8);
       c.anim();
       var err = c.errLine();
       var inp, checking = false;
@@ -3422,11 +3570,7 @@ mergeInto(LibraryManager.library, {
       inp.type = "text"; inp.maxLength = 6; inp.value = st.name.slice(0, 6);   // 2026-11-16 사용자 "최대 6자로"
       inp.placeholder = "이름을 입력해 주세요";
       inp.style.cssText += ";border:3px solid #a76c3b;border-radius:16px;background:linear-gradient(#28150d,#472717);color:#fff2d1;box-shadow:inset 0 3px 6px #0008;padding:16px;font-size:22px";
-      var nameHint = document.createElement("div");
-      nameHint.style.cssText = "display:flex;justify-content:space-between;gap:8px;color:#e7c99d;font-size:12px;line-height:1.6;margin:8px 0 4px";
-      var count = document.createElement("span"); count.textContent = "최대 6자";
-      var hint = document.createElement("span"); hint.textContent = "이 이름이 아이디로 사용됩니다";
-      nameHint.appendChild(hint); nameHint.appendChild(count); c.card.appendChild(nameHint);
+      // 2026-12-01 사용자 "쓸데없는 설명들 모두 제거" — 이름 칸 아래 안내 두 줄(아이디로 쓰임·최대 6자)은 뺐다(6자 제한·초과 오류 글은 그대로)
       inp.oninput = function () { if (err.textContent) err.textContent = ""; };
       inp.addEventListener("compositionend", function () { if (inp.value.length > 6) inp.value = inp.value.slice(0, 6); });   // 한글 조합이 끝나면 6자로 자름
       c.card.appendChild(err);
@@ -3441,7 +3585,7 @@ mergeInto(LibraryManager.library, {
     // ── 3 비밀번호(이름과 같은 단계, 카드는 따로) ──
     showPin = function () {
       c.wrap.classList.remove("ro-race-card");
-      c.card.innerHTML = c.raceShell(4, "비밀번호를 정해 주세요", "", 7);   // QA 새 유저 v152 — 이름과 같은 3/7 이었다
+      c.card.innerHTML = c.raceShell(4, "비밀번호를 정해 주세요", "", 8);   // QA 새 유저 v152 — 이름과 같은 3/7 이었다
       c.anim();
       // 2026-11-22 사용자 "비밀번호 화면 한 화면에 두 개 표시해서 한 번에 받는다 — 정해 주세요 4칸, 아래 '한 번 입력' 4칸, 결정" — 예전 = 같은 4칸에 두 번(제목만 바뀜)
       var err = c.errLine();
@@ -3468,8 +3612,8 @@ mergeInto(LibraryManager.library, {
       inp2 = pinInput("한 번 더 입력", "비밀번호 확인 숫자 8자리", go);
       inp2.value = st.pin;
       paintPin2 = c.pinBoxes(inp2, 64);
-      var pinHint = document.createElement("div"); pinHint.textContent = "다음 접속 때 필요하니 꼭 기억해 주세요";
-      pinHint.style.cssText = "color:#e7c99d;font-size:13px;line-height:1.6;margin:6px 0 12px"; c.card.appendChild(pinHint);
+      // 2026-12-01 사용자 "쓸데없는 설명들 모두 제거" — 비번 아래 '꼭 기억해 주세요' 줄은 뺐다(그 줄이 주던 아래 간격만 남김)
+      var pinGap = document.createElement("div"); pinGap.style.height = "12px"; c.card.appendChild(pinGap);
       var onType = function (x, paint, after) {
         x.oninput = function () {
           var v = x.value.replace(/[^0-9]/g, "").slice(0, 8); if (v !== x.value) x.value = v; paint(); if (err.textContent) err.textContent = "";
@@ -3514,7 +3658,7 @@ mergeInto(LibraryManager.library, {
     var recordVoice = function () {
       if (svcOff.voice) { startVoiceWatch(""); showPrologue(); return; }
       c = RoCard(0); c.wrap.remove();
-      RoVoiceStep(st.base, st.name, function (v) { startVoiceWatch(v); showPrologue(); }, st.gender, { recordOnly: true, step: 6, total: 7, race: st.race, onBack: function () { c = RoCard(0); voiceBack(); } });
+      RoVoiceStep(st.base, st.name, function (v) { startVoiceWatch(v); showPrologue(); }, st.gender, { recordOnly: true, step: 8, total: 8, race: st.race, onBack: function () { c = RoCard(0); voiceBack(); } });
     };
     // 5 목소리는 선택(2026-11-11 사용자 "구구절절 글 많이 넣지 말자, 할 사람만 하게" — 사운드 세션 전달) — 짧게 묻고 [녹음하기] = 녹음 카드, [건너뛰기] = 녹음 카드의 건너뜀과 같은 "" 로 바로 프롤로그.
     //   사진을 넣었든 사진 없이 왔든 같은 물음(어느 쪽이든 목소리는 따로 고르는 것이라)
@@ -3530,11 +3674,11 @@ mergeInto(LibraryManager.library, {
         showPrologue(); return;
       }
       c = RoCard(0);
-      c.card.innerHTML = c.raceShell(6, "보이스도 만들까요?", "캐릭터가 내 목소리로 말해요", 7);   // 2026-11-16 사용자 "보이스도 만들까요? 로, 녹음하면 글자 삭제"
+      c.card.innerHTML = c.raceShell(8, "보이스도 만들까요?", "", 8);   // 2026-11-16 사용자 "보이스도 만들까요? 로, 녹음하면 글자 삭제"
       var rec = c.mainBtn("녹음하기"); rec.type = "button"; rec.classList.add("ro-race-next");
       rec.onclick = function () {
         c.wrap.remove();
-        RoVoiceStep(st.base, st.name, function (v) { startVoiceWatch(v); showPrologue(); }, st.gender, { recordOnly: true, step: 6, total: 7, race: st.race, onBack: askVoice });   // 녹음 카드 뒤로가기 = 목소리 물음
+        RoVoiceStep(st.base, st.name, function (v) { startVoiceWatch(v); showPrologue(); }, st.gender, { recordOnly: true, step: 8, total: 8, race: st.race, onBack: askVoice });   // 녹음 카드 뒤로가기 = 목소리 물음
       };
       var no = c.defaultFaceBtn("기본 목소리로"); no.classList.add("ro-voice-ask-skip");
       no.onclick = function () {
@@ -3562,7 +3706,7 @@ mergeInto(LibraryManager.library, {
     // ── 2 성별 ──
     showGender = function () {
       c.wrap.classList.remove("ro-race-card");
-      c.card.innerHTML = c.raceShell(2, "성별 선택", "모험가의 모습을 골라 주세요", 7); c.wrap.classList.add("ro-race-wide");
+      c.card.innerHTML = c.raceShell(2, "성별 선택", "", 8); c.wrap.classList.add("ro-race-wide");
       c.anim();
       c.card.appendChild(c.genderTiles(function () { return st.gender; }, function (v) {
         if (v !== st.gender && (st.up || st.thumb)) { invalidatePhoto(); st.photoNotice = "성별을 바꿨습니다. 사진을 다시 선택해 주세요."; }
@@ -3580,12 +3724,13 @@ mergeInto(LibraryManager.library, {
       RoEntryUI().setRacePreview(false);
       SendMessage("NetSession", "OnHtmlRacePreviewReset", "");
       stopCam(); entry.hideBusy();
-      c.card.innerHTML = c.raceShell(1, null, null, 7); c.wrap.classList.add("ro-race-wide");
+      c.card.innerHTML = c.raceShell(1, null, null, 8); c.wrap.classList.add("ro-race-wide");
       c.anim();
       var next = c.mainBtn("결정");
       var raceErr = c.errLine();
       // 고르기 전엔 흐리게 — 눌러도 막지 않고 카드를 흔들며 안내(QA B3: 예전엔 disabled 라 눌러도 아무 반응이 없었다)
-      var dimNext = function () { var on = st.race === 0 || st.race === 1; next.style.opacity = on ? "" : ".45"; next.style.filter = on ? "" : "grayscale(.6)"; };
+      var dimNext = function () {};   // 2026-12-01 UI 전수조사 "결정이 회색인 이유 안내 없음" — 회색으로 흐리지 않는다(안 고르고 누르면 '종족을 골라 주세요' + 흔들림)
+      c.card.appendChild(c.racePop());   // 현재 인구수 띠(숫자 없으면 숨김)
       c.card.appendChild(c.raceTiles(function () { return st.race; }, function (value) {
         if (st.race !== value) {
           invalidatePhoto(); st.photoNotice = "";
@@ -3698,7 +3843,7 @@ mergeInto(LibraryManager.library, {
     };
     // 줄 서기 화면(2026-11-10) — 얼굴 만들기 차례를 기다리는 동안. 차례가 오면 '내 차례' 연출 뒤 보통 진행 화면(wait)으로
     var showQueue = function () {
-      c.card.innerHTML = c.raceShell(7, "줄을 서 주세요", "지금 얼굴을 만드는 사람이 많아요 · 차례가 되면 바로 시작해요", 7);
+      c.card.innerHTML = c.raceShell(8, "줄을 서 주세요", "", 8);
       var pp = document.getElementById("ro-face-progress"); if (pp) pp.style.display = "none";
       var scene = RoQueueScene("face"); c.card.appendChild(scene.el);
       scene.update(st.faceQ.pos, st.faceQ.wait);
@@ -3719,7 +3864,7 @@ mergeInto(LibraryManager.library, {
       entry.hideBusy();
       c = RoCard(0);
       if (st.faceQ) { showQueue(); return; }
-      c.card.innerHTML = c.raceShell(7, "얼굴을 만들고 있어요", "모험가의 얼굴에 생명을 불어넣는 중", 7);
+      c.card.innerHTML = c.raceShell(8, "얼굴을 만들고 있어요", "", 8);
       var medallion = document.createElement("div"); medallion.id = "ro-face-medallion";
       medallion.setAttribute("aria-hidden", "true");
       medallion.style.cssText = "margin:18px auto;width:120px;height:120px;display:grid;place-items:center;border:5px solid var(--ro-ui-edge,#f0bd56);border-radius:50%;font-size:64px;background:#eacb8a22;box-shadow:0 0 24px #c9963f44";
@@ -4095,10 +4240,10 @@ mergeInto(LibraryManager.library, {
     var backToLogin = function () { c.wrap.remove(); RoEntryUI().cancel(); SendMessage("NetSession", "OnHtmlNewCharBack", ""); };
     showGender = function () {
       c.wrap.classList.remove("ro-race-card");
-      c.card.innerHTML = c.raceShell(steps, "성별 선택", "모험가의 모습을 골라 주세요", steps); c.wrap.classList.add("ro-race-wide");   // 이 흐름은 (비번 확인 →) 종족 → 성별(QA B10)
+      c.card.innerHTML = c.raceShell(steps, "성별 선택", "", steps); c.wrap.classList.add("ro-race-wide");   // 이 흐름은 (비번 확인 →) 종족 → 성별(QA B10)
       c.anim();
       c.card.appendChild(c.genderTiles(function () { return gender; }, function (v) { gender = v; }, race === 1));
-      var next = c.mainBtn("모험 시작");
+      var next = c.mainBtn("모험 시작"); next.classList.add("ro-race-next");   // 진행 버튼 = 주황(2026-12-01 사용자 "다음으로 가는 버튼은 주황색으로 다 통일")
       next.onclick = function () {
         c.wrap.remove(); RoEntryUI().busy("캐릭터를 준비하고 있습니다");
         SendMessage("NetSession", "OnHtmlGender", String(gender));
@@ -4113,6 +4258,7 @@ mergeInto(LibraryManager.library, {
       SendMessage("NetSession", "OnHtmlRacePreviewReset", "");
       c.card.innerHTML = c.raceShell(steps - 1, null, null, steps); c.wrap.classList.add("ro-race-wide");
       c.anim();
+      c.card.appendChild(c.racePop());   // 현재 인구수 띠(숫자 없으면 숨김)
       c.card.appendChild(c.raceTiles(function () { return race; }, function (v) { race = v; document.documentElement.dataset.roUiRace = v === 1 ? "orc" : "human"; RoEntryUI().setRacePreview(false); SendMessage("NetSession", "OnHtmlRace", String(v)); go.disabled = false; }));
       var go = c.mainBtn("결정"); go.classList.add("ro-race-next");
       go.disabled = race !== 0 && race !== 1; go.onclick = function () { c.raceH = c.card.offsetHeight; c.wrap.classList.remove("ro-race-card"); showGender(); };   // 이전 종족이 골라진 채 뜨므로 켜 둔다(QA B9 — 늘 꺼 두면 '다음'이 무반응)
@@ -4123,7 +4269,7 @@ mergeInto(LibraryManager.library, {
     //   다르면 만들지 않고 다시 묻는다. 처음 넣은 비번이 틀렸다고 느끼면 '← 로그인으로'에서 다시 넣는다
     showPin = function () {
       c.wrap.classList.remove("ro-race-wide");
-      c.card.innerHTML = c.raceShell(1, "비밀번호 확인", "새 모험가를 만들어요 · 비밀번호를 한 번 더 넣어 주세요", steps);
+      c.card.innerHTML = c.raceShell(1, "비밀번호 확인", "", steps);
       c.anim();
       var err = c.errLine(), inp, paint;
       var go = function () {
@@ -4238,7 +4384,8 @@ mergeInto(LibraryManager.library, {
       }
     }
     var noteEl = null, warn = null;
-    if (note) { noteEl = document.createElement("div"); noteEl.innerHTML = note; noteEl.style.cssText = "text-align:center;font-size:15px;color:#EBDDBC;word-break:keep-all;margin-top:-4px;"; }   // 우리 코드가 만든 고정 글(10골드 색)
+    // note 는 전부 이스케이프한 뒤 금빛 굵은 글(<b style='color:#FFD966'>…</b>) 한 가지만 되살린다(2026-12-01 보안 감사 F — 다른 마크업·스크립트는 글자로 보인다)
+    if (note) { noteEl = document.createElement("div"); noteEl.innerHTML = String(note).replace(/[&<>"']/g, function (ch) { return "&#" + ch.charCodeAt(0) + ";"; }).replace(/&#60;b style=&#39;color:#FFD966&#39;&#62;/g, "<b style='color:#FFD966'>").replace(/&#60;\/b&#62;/g, "</b>"); noteEl.style.cssText = "text-align:center;font-size:15px;color:#EBDDBC;word-break:keep-all;margin-top:-4px;"; }   // 우리 코드가 만든 고정 글(10골드 색)
     if (minLen > 0) { warn = document.createElement("div"); warn.style.cssText = "text-align:center;font-size:15px;font-weight:bold;color:#FF7A5C;min-height:0;"; }
     card.appendChild(head); if (noteEl) card.appendChild(noteEl); card.appendChild(ta); if (!single) card.appendChild(count); if (warn) card.appendChild(warn); if (shot) card.appendChild(shot); card.appendChild(send); card.appendChild(close);
     layer.appendChild(card);
@@ -4320,6 +4467,11 @@ mergeInto(LibraryManager.library, {
       document.addEventListener("touchend", once, true);
       ta.addEventListener("focus", calm);
     }, 450);
+  },
+  // 종족별 캐릭터 수(서버) → 종족 선택 카드의 '현재 인구수' 띠(2026-12-01) — C# RacePopulationWeb.Show. 카드가 이미 떠 있으면 바로 채운다
+  RoRacePopulation: function (human, orc) {
+    window.__roRacePop = { h: human, o: orc };
+    var b = document.getElementById("ro-race-pop"); if (b && b._paint) b._paint();
   },
   RoFeedbackOpen__deps: ["$RoTextCard"],
   RoFeedbackOpen: function (titlePtr, placeholderPtr, textPtr, goPtr, photoPtr, minLen, notePtr) {
