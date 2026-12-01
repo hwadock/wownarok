@@ -1678,6 +1678,8 @@ mergeInto(LibraryManager.library, {
     // 서버 PC 입구(2026-11-10 C 혼합) 먼저 — 200 = 점검 중(문구), 404 = 점검 끝(새로고침), 그 밖(실패·6초 초과·다른 코드·HTML)은 페이지 옆 사본.
     //   뒷문(/p/<열쇠>/) 페이지는 예전처럼 페이지 옆만 본다.
     var gated = /\/p\/[A-Za-z0-9]{12,32}(\/|$)/.test(window.location.pathname);
+    // 이 PC(127.0.0.1·localhost)·사설망·파일로 연 시험 페이지도 페이지 옆만 — 운영 입구가 404 면 점검 끝으로 보고 새로고침을 되풀이할 수 있었다(NetSession.IsLanPage 와 같은 판정, 2026-12-01)
+    (function () { var h = window.location.hostname || "", m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h); if (window.location.protocol === "file:" || h === "localhost" || /\.localhost$/.test(h) || h === "[::1]" || (m && (m[1] === "127" || m[1] === "10" || (m[1] === "192" && m[2] === "168") || (m[1] === "172" && +m[2] >= 16 && +m[2] <= 31)))) gated = true; })();
     var check = function () {
       if (gated) { page(); return; }
       var ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -4431,7 +4433,7 @@ mergeInto(LibraryManager.library, {
     };
     window.__roFeedbackClose = function () { finish(null); };   // RoFeedbackClose(게임이 닫음) = 알림 없이 치우기
     send.onclick = function () {
-      if (!ta.value.trim().length) { ta.focus({ preventScroll: true }); return; }
+      if (minLen !== -1 && !ta.value.trim().length) { ta.focus({ preventScroll: true }); return; }   // -1 = 빈 글도 확인(노점 이름 — 비우면 기본 이름)
       if (minLen > 0 && ta.value.trim().length < minLen) { if (warn) warn.textContent = "조금 더 자세히 적어 주세요 (" + minLen + "자 이상)"; ta.focus({ preventScroll: true }); return; }   // 카드 안에서 바로 거절(토스트는 다시 열린 카드에 덮였다)
       finish(okM);
     };
@@ -4481,9 +4483,9 @@ mergeInto(LibraryManager.library, {
   },
   // 같은 카드를 다른 창이 쓸 때 — 알릴 메서드 이름·글자 수·확인 글자·한 줄 여부를 정한다(채널 '이름으로 찾기')
   RoTextOpen__deps: ["$RoTextCard"],
-  RoTextOpen: function (titlePtr, placeholderPtr, textPtr, goPtr, okPtr, closePtr, maxLen, okLabelPtr, singleLine) {
+  RoTextOpen: function (titlePtr, placeholderPtr, textPtr, goPtr, okPtr, closePtr, maxLen, okLabelPtr, singleLine, allowEmpty) {
     RoTextCard(UTF8ToString(titlePtr), UTF8ToString(placeholderPtr), UTF8ToString(textPtr), UTF8ToString(goPtr),
-      UTF8ToString(okPtr), UTF8ToString(closePtr), maxLen, UTF8ToString(okLabelPtr), singleLine ? 1 : 0);
+      UTF8ToString(okPtr), UTF8ToString(closePtr), maxLen, UTF8ToString(okLabelPtr), singleLine ? 1 : 0, undefined, allowEmpty ? -1 : 0);
   },
   // 버그·의견 입력 카드가 떠 있으면 닫는다(게임 쪽 창이 먼저 닫힐 때)
   RoFeedbackClose: function () {
