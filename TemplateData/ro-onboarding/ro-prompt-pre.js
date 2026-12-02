@@ -2973,15 +2973,14 @@ mergeInto(LibraryManager.library, {
       st.up = getBase().then(function (b) {
         base = b;
         // 나만의 캐릭터 의상(2026-11-21) — 의상 사진이 있으면 얼굴 사진 뒤에 이어 붙이고 olen(끝 바이트 수)·memo 로 알린다. 서버가 얼굴·의상을 한 장으로 만든다
-        var outfit = st.outfit && (st.outfit.file || st.outfit.text) ? st.outfit : null;
+        var outfit = st.outfit && st.outfit.file ? st.outfit : null;   // 글로 설명(글만으로 옷) 길은 2026-12-02 사용자 '제거'
         return Promise.all([shrink(file), outfit && outfit.file ? shrink(outfit.file) : null]).then(function (blobs) {
           if (stale()) return null;
           var blob = blobs[0], ob = blobs[1];
           sent = ob ? new Blob([blob, ob], { type: blob.type || "image/jpeg" }) : blob;
           var pass = fq.pass; if (pass) { fq.pass = ""; faceStopTimers(); faceMark(); }   // 입장권은 생성을 시작하며 쓴다 — 이 뒤로 '아직 있음'은 그만
           startUrl = b + "/face/start?race=" + race + "&gender=" + gender + "&detail=" + detail + (acc ? "&acc=" + acc : "") + (pass ? "&pass=" + encodeURIComponent(pass) : "") +
-            (ob ? "&olen=" + ob.size + (outfit.memo ? "&memo=" + encodeURIComponent(outfit.memo.slice(0, 60)) : "")
-              : outfit && outfit.memo ? "&otext=1&memo=" + encodeURIComponent(outfit.memo.slice(0, 60)) : "");   // 말로 설명 — 사진 없이 글만
+            (ob ? "&olen=" + ob.size : "");   // 의상 사진만(글 설명 memo·otext 는 2026-12-02 뺌)
           return post();
         });
       }).then(take).then(function (job) {
@@ -2993,6 +2992,20 @@ mergeInto(LibraryManager.library, {
 
     var c = RoCard(5);
     var showPhoto, showName, showPin, showGender, showRace;
+    // 사진 단계 아래 버튼 줄(얼굴 사진·의상 사진 같이 씀, 2026-12-02 사용자 "얼굴 생성에 사용한 버튼 모양으로 같이") — list = [{text, fn, ghost, alt}]
+    //   alt(또는 글 '셀카 찍기') = 갈색 둥근 버튼, ghost = 테두리만, 나머지 = 주황 race-next. 줄을 비우고 다시 채운다
+    var photoBtnRow = function (c, row, list) {
+      row.innerHTML = "";
+      list.forEach(function (d) {
+        var b = c.mainBtn(d.text);
+        b.classList.add("ro-race-next");
+        b.style.flex = "1"; b.style.marginTop = "8px"; b.style.fontSize = "18px";
+        if (d.ghost || d.alt || d.text === "셀카 찍기") { b.classList.remove("ro-race-next"); b.style.cssText += ";border-radius:16px;border:2px solid #bd864d;background:linear-gradient(#9e6738,#704019);color:#fff1cd;clip-path:none;box-shadow:0 3px #38200e"; }
+        if (d.ghost) { b.style.background = "transparent"; b.style.color = "var(--ro-ui-edge,#C9963F)"; b.style.clipPath = "none"; b.style.borderRadius = "4px"; }
+        b.onclick = d.fn;
+        row.appendChild(b);
+      });
+    };
     var wrapRaceOff = function () { c.wrap.classList.remove("ro-race-card"); };
     var disposePreview = null;
 
@@ -3328,18 +3341,7 @@ mergeInto(LibraryManager.library, {
         return i;
       };
       var fileIn = mkInput(false), camIn = mkInput(true);
-      var buttons = function (list) {   // [{text, fn, ghost}] — 아래 줄 버튼을 갈아 끼운다
-        row.innerHTML = "";
-        list.forEach(function (d) {
-          var b = c.mainBtn(d.text);
-          b.classList.add("ro-race-next");
-          b.style.flex = "1"; b.style.marginTop = "8px"; b.style.fontSize = "18px";
-          if (d.ghost || d.text === "셀카 찍기") { b.classList.remove("ro-race-next"); b.style.cssText += ";border-radius:16px;border:2px solid #bd864d;background:linear-gradient(#9e6738,#704019);color:#fff1cd;clip-path:none;box-shadow:0 3px #38200e"; }
-          if (d.ghost) { b.style.background = "transparent"; b.style.color = "var(--ro-ui-edge,#C9963F)"; b.style.clipPath = "none"; b.style.borderRadius = "4px"; }
-          b.onclick = d.fn;
-          row.appendChild(b);
-        });
-      };
+      var buttons = function (list) { photoBtnRow(c, row, list); };   // [{text, fn, ghost}] — 아래 줄 버튼을 갈아 끼운다(의상 단계와 같은 함수)
       var noCam = function () { err.textContent = "카메라를 쓸 수 없습니다 — '이미지 넣기'를 눌러 주세요"; c.shake(); };
       // 카메라 모드(2026-11-09 사용자 "사진 찍기 화면이 너무 작다, 얼굴 크기로") — 미리보기를 카드 폭을 꽉 채운 세로 3:4 로 키우고
       //   버튼 줄 아래(안내·디테일·사진 없이 진행)는 잠깐 숨긴다. 낮은 화면은 화면 높이에 맞춰 줄어든다. idle 로 돌아오면 원래대로
@@ -3491,50 +3493,30 @@ mergeInto(LibraryManager.library, {
       var mk = function (capture) {
         var i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.style.display = "none";
         if (capture) i.setAttribute("capture", "environment");   // 휴대폰 = 뒤 카메라(옷을 찍는다)
-        i.onchange = function () { if (!i.isConnected) return; var f = i.files && i.files[0]; if (f) { clearResume(); o.file = f; o.memo = memo.value; st.outfit = o; paint(); if (voiceBtn.scrollIntoView) voiceBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };   // 넣어도 넘기지 않음 — '보이스 생성'을 눌러 녹음으로(2026-11-27 사용자 "의상 넣으면 바로 넘기지 말고")
+        i.onchange = function () { if (!i.isConnected) return; var f = i.files && i.files[0]; if (f) { clearResume(); o.file = f; o.memo = ""; st.outfit = o; paint(); if (voiceBtn.scrollIntoView) voiceBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };   // 넣어도 넘기지 않음 — '보이스 생성'을 눌러 녹음으로(2026-11-27 사용자 "의상 넣으면 바로 넘기지 말고")
         c.card.appendChild(i); return i;
       };
       var fileIn = mk(false), camIn = mk(true);
-      var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px;margin-top:4px";
-      // 말로 설명(2026-11-23 사용자 "이미지 넣기 옆에 '말로 설명' 하나 추가") — 사진 없이 위 글만으로 옷을 만든다(/face/start 에 otext=1·memo, 서버 세션 짝).
-      //   글이 비었으면 글칸을 밝히고 적게 한 뒤 다시 누르게 한다. 서버가 아직 otext 를 모르면 얼굴만 만들어지고 기본 의상(예전과 같음)
-      // 2026-11-27 사용자 "의상 화면 글 칸은 '글로 설명'을 누르면 나오게" — 처음엔 접혀 있고, 누르면 펼쳐져 글을 적고, 다시 누르면 접힌다(적은 글은 남음).
-      //   넘어가기는 '보이스 생성'(글이 있으면 나타남) — 사진 없이 글만 있으면 글로 옷을 만든다
-      var talk = function () {
-        var open = memo.style.display === "none";
-        memo.style.display = open ? "" : "none";
-        if (open) { memo.placeholder = "원하는 옷·느낌 (예: 주황 도복에 파란 띠)"; memo.focus(); }
-        syncVoice();
-      };
-      [["사진 찍기", function () { saveResume(); (touch ? camIn : fileIn).click(); }], ["이미지 넣기", function () { saveResume(); fileIn.click(); }], ["글로 설명", talk]].forEach(function (d) {
-        var b = c.mainBtn(d[0]); b.classList.add("ro-race-next"); b.style.flex = "1"; b.style.minWidth = "0"; b.style.marginTop = "8px"; b.style.fontSize = "clamp(13px,4.2vw,16px)"; b.style.whiteSpace = "nowrap"; b.onclick = d[1]; row.appendChild(b);   // 세 개라 좁은 폰(340)에서 '이미지 넣기'가 넘치지 않게 (2026-11-24: 0be20b571 때 onclick·appendChild 가 이 주석 안으로 들어가 버튼 셋이 안 붙었다)
-      });
-      var memo = document.createElement("input"); memo.type = "text"; memo.maxLength = 60; memo.value = o.memo || "";
-      memo.placeholder = "원하는 옷·느낌 (예: 주황 도복에 파란 띠)";
-      memo.style.cssText = "box-sizing:border-box;width:100%;margin-top:10px;padding:10px 12px;font:inherit;font-size:16px;color:#fff1cd;background:#2a1a11;border:2px solid #a76c3b;border-radius:12px;outline:none";
-      memo.oninput = function () { o.memo = memo.value; st.outfit = o; syncVoice(); };
-      memo.style.display = (o.memo || "").trim() ? "" : "none";
+      var row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px;margin-top:4px";   // 얼굴 사진 단계와 같은 줄
+      // 2026-12-02 사용자 "글로 설명은 그냥 제거하자", "얼굴 생성처럼 두 개만", "얼굴 생성에 사용한 버튼 모양으로 같이" — 글 칸·글로 옷 만들기(otext)를 없애고
+      //   버튼은 얼굴 단계의 photoBtnRow 그대로(사진 찍기 = 셀카 찍기와 같은 갈색, 이미지 넣기 = 주황)
+      photoBtnRow(c, row, [{ text: "사진 찍기", alt: true, fn: function () { saveResume(); (touch ? camIn : fileIn).click(); } },
+                           { text: "이미지 넣기", fn: function () { saveResume(); fileIn.click(); } }]);
       var go = function (useOutfit) {   // 얼굴 사진 + (의상) → 한 번에 생성 요청 → 녹음
-        st.outfit = useOutfit && o.file ? { file: o.file, memo: (o.memo || "").trim() }
-          : useOutfit && o.text && (o.memo || "").trim() ? { file: null, memo: o.memo.trim(), text: true } : null;
+        st.outfit = useOutfit && o.file ? { file: o.file, memo: "" } : null;
         if (!st.faceFile) { afterPhoto(); return; }
         upload(st.faceFile);
         startFaceProgress();
         afterPhoto();
       };
       var voiceBtn = c.mainBtn("보이스 생성"); voiceBtn.style.marginTop = "12px"; boing(voiceBtn);
-      voiceBtn.onclick = function () {
-        var t = (memo.value || "").trim();
-        if (!o.file && t) { o.memo = t; o.text = true; st.outfit = o; }   // 사진 없이 글만 = 글로 옷 만들기
-        go(true);
-      };
-      // '보이스 생성'은 옷 사진을 넣었거나 글 칸에 글이 있을 때만
-      var syncVoice = function () { voiceBtn.style.display = o.file || (memo.style.display !== "none" && (memo.value || "").trim()) ? "" : "none"; };
+      voiceBtn.onclick = function () { go(true); };
+      var syncVoice = function () { voiceBtn.style.display = o.file ? "" : "none"; };   // '보이스 생성'은 옷 사진을 넣었을 때만
       var skip = c.mainBtn("의상 사진 없이 진행");
       skip.classList.remove("ro-race-next");
       skip.style.cssText += ";margin-top:10px;font-size:16px;background:rgba(201,150,63,.12);color:#EBDDBC;clip-path:none;border:2px solid #C9963F;border-radius:12px;box-shadow:none;opacity:1";
       skip.onclick = function () { go(false); };
-      c.card.appendChild(box); c.card.appendChild(row); c.card.appendChild(memo); c.card.appendChild(voiceBtn); c.card.appendChild(skip);   // 글 칸은 '글로 설명' 아래에 펼쳐진다
+      c.card.appendChild(box); c.card.appendChild(row); c.card.appendChild(voiceBtn); c.card.appendChild(skip);
       c.card.appendChild(c.stepBack(function () { showPhoto(); }));   // 뒤로가기 = 얼굴 사진
       paint();
     };
