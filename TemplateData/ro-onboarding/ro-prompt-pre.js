@@ -740,8 +740,17 @@ mergeInto(LibraryManager.library, {
     SendMessage("BgmPlayer", "OnHtmlTitleMusic", "1");
     var fade = document.createElement("div");
     fade.style.cssText = "position:fixed;inset:0;background:#000;z-index:2147483000;opacity:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;cursor:pointer;-webkit-tap-highlight-color:transparent";
-    var logo = document.createElement("img"); logo.alt = "";
-    logo.style.cssText = "width:min(78vw,420px);max-height:56vh;object-fit:contain;opacity:0;transform:scale(.96);transition:opacity 1.8s ease,transform 3.5s ease-out;pointer-events:none";
+    // 2026-12-02 사용자 "와우나로크 먼저 나오고 이어서 휴먼 vs 오크 — 두 개를 분리해서 순차적으로, 칼로 자른 것처럼 말고" — boot_logo 를 참고로 GPT 2.6 편집으로
+    //   따로 완성한 두 그림(같은 날 사용자가 다듬어 다시 넣음 — Concept/ui/logo_split/title_top·title_bottom.png): 위 = WOW NAROK + 리본(696x484), 아래 = Human VS Orc 띠(526x177).
+    //   틀 696x585 안에 위 그림은 맨 위, 띠는 가운데 위 끝 408px(리본 아래 76px 겹침 — 사용자가 맞춘 자리) 리본 뒤에 깔림. logo = 두 그림을 담는 틀(사라질 땐 틀째)
+    var logo = document.createElement("div");
+    logo.style.cssText = "width:min(78vw,420px,calc(56vh * 696 / 585));aspect-ratio:696/585;opacity:0;transition:opacity 1.8s ease;pointer-events:none";
+    var LD = "TemplateData/ro-onboarding/race/";
+    var vsImg = document.createElement("img"); vsImg.alt = "Human VS Orc"; vsImg.src = LD + "title_bottom.webp";
+    vsImg.style.cssText = "position:absolute;left:12.2%;top:69.7%;width:75.6%;height:auto;opacity:0;transition:opacity 1.5s ease";   // 그 자리에서 스르륵만(같은 날 사용자 "띠용 이런 움직임 넣지 말고")
+    var topImg = document.createElement("img"); topImg.alt = "와우나로크";
+    topImg.style.cssText = "position:absolute;left:0;top:0;width:100%;height:auto";
+    logo.appendChild(vsImg); logo.appendChild(topImg);
     // 글자 = 그림(2026-11-28 사용자 "터치 투 스크린 이미지로 판타지스럽게" — 시안 A 금속 글자, Concept/ui/touch_screen, 768x88). 그림이 안 오면 alt 글이 보인다
     var touch = document.createElement("img"); touch.alt = "TOUCH TO SCREEN"; touch.src = "TemplateData/ro-onboarding/touch_screen.webp";
     touch.style.cssText = "width:min(72vw,384px);height:auto;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:900;font-size:18px;letter-spacing:.2em;color:#FFE7A0;opacity:0;pointer-events:none";
@@ -755,23 +764,25 @@ mergeInto(LibraryManager.library, {
       if (go.done) return; go.done = true;
       // 차례(2026-11-28 사용자 "배경 이미지 나오고 그다음 와우나로크 로고가 스르륵 등장하고 그다음 터치 투 스크린") — 배경 1.4초 → 1.2초 뒤 로고 1.8초 → 다 뜬 뒤(3.3초) 글자·누름
       void logo.offsetWidth; bg.style.opacity = "1";
-      setTimeout(function () { if (left) return; logo.style.opacity = "1"; logo.style.transform = "scale(1)"; }, 1200);
-      setTimeout(function () { if (!left) { touch.style.animation = "roTouchBlink 1.6s ease-in-out infinite"; ready = true; } }, 3300);
+      setTimeout(function () { if (left) return; logo.style.opacity = "1"; }, 1200);   // 제자리에서 알파만(2026-12-02 사용자)
+      setTimeout(function () { if (left) return; vsImg.style.opacity = "1"; }, 3000);   // 와우나로크가 다 뜬 뒤 Human VS Orc 띠가 제자리에서 스르륵(2026-12-02)
+      setTimeout(function () { if (!left) { touch.style.animation = "roTouchBlink 1.6s ease-in-out infinite"; ready = true; } }, 4500);   // 띠가 다 뜬 뒤
     };
     var leave = function (e) {
       if (!ready || left) return; left = true;
       if (e) { e.preventDefault(); e.stopPropagation(); }
       SendMessage("BgmPlayer", "OnHtmlTitleMusic", "2");   // 종족 곡이 울릴 때까지 처음 화면 곡 유지(새로 시작 흐름과 같은 값)
       touch.style.animation = "none"; touch.style.transition = "opacity .5s ease"; touch.style.opacity = "0";
-      logo.style.transition = "opacity .8s ease,transform .8s ease-in"; logo.style.opacity = "0";
+      logo.style.transition = "opacity .8s ease"; logo.style.opacity = "0";
       setTimeout(function () { fade.style.transition = "opacity 1.2s ease"; fade.style.opacity = "0"; fade.style.pointerEvents = "none"; }, 800);
       setTimeout(function () { fade.remove(); }, 2100);
     };
     fade.addEventListener("pointerdown", leave);
     fade.addEventListener("keydown", leave); fade.tabIndex = -1; setTimeout(function () { try { fade.focus(); } catch (_) {} }, 0);
-    logo.onload = logo.onerror = function () { setTimeout(go, 300); };
+    topImg.onload = function () { setTimeout(go, 300); };
+    topImg.onerror = function () { vsImg.remove(); topImg.onerror = null; logo.style.aspectRatio = "692/588"; topImg.src = RoEntryUI().logoUrl(); setTimeout(go, 300); };   // 나눈 그림이 없으면 예전 한 장 로고
     setTimeout(go, 1500);   // 그림이 늦어도 1.5초 뒤엔 진행
-    logo.src = RoEntryUI().logoUrl();
+    topImg.src = LD + "title_top.webp";
   },
   RoEntryReady: function () {
     // 월드에 들어온 계정 이름을 로그인 카드 이름 칸용(ro_login_name)으로 남긴다(QA 새 유저 v153 "로그아웃 뒤 이름 칸에 예전 이름") —
@@ -2692,7 +2703,8 @@ mergeInto(LibraryManager.library, {
     var skipBtn = document.createElement("button"); skipBtn.type = "button"; skipBtn.innerHTML = "건너뛰기 <span style='font-size:18px;vertical-align:-1px'>›</span>";
     skipBtn.style.cssText = "position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:4;font:inherit;font-size:15px;font-weight:700;padding:6px 4px;border:0;background:none;color:#fff1cd99;text-shadow:0 1px 4px #000;cursor:pointer;letter-spacing:.02em;opacity:0;transform:translateX(10px);pointer-events:none;transition:opacity .8s ease-out,transform .8s ease-out";
     col.appendChild(skipBtn);
-    setTimeout(function () { if (finished) return; skipBtn.style.opacity = "1"; skipBtn.style.transform = "none"; skipBtn.style.pointerEvents = ""; }, 5000);
+    // 2026-12-02 사용자 "처음 생성하는 유저는 프롤로그 스킵을 10초 후에나 가능하게, 지금 5초인데 10초로" — 새 캐릭터 흐름(hold)은 10초, 메뉴의 다시 보기는 5초 그대로
+    setTimeout(function () { if (finished) return; skipBtn.style.opacity = "1"; skipBtn.style.transform = "none"; skipBtn.style.pointerEvents = ""; }, hold ? 10000 : 5000);
     skipBtn.onclick = function () { skipBtn.style.pointerEvents = "none"; finish(); };
     document.body.appendChild(root);
     requestAnimationFrame(function () { root.style.opacity = "1"; });
@@ -3002,6 +3014,8 @@ mergeInto(LibraryManager.library, {
         b.style.flex = "1"; b.style.marginTop = "8px"; b.style.fontSize = "18px";
         if (d.ghost || d.alt || d.text === "셀카 찍기") { b.classList.remove("ro-race-next"); b.style.cssText += ";border-radius:16px;border:2px solid #bd864d;background:linear-gradient(#9e6738,#704019);color:#fff1cd;clip-path:none;box-shadow:0 3px #38200e"; }
         if (d.ghost) { b.style.background = "transparent"; b.style.color = "var(--ro-ui-edge,#C9963F)"; b.style.clipPath = "none"; b.style.borderRadius = "4px"; }
+        // done = 이미 넣음(2026-12-02 사용자 "이미지를 넣으면 회색으로, 넣었으니까 비활성 느낌 되게") — → 같은 날 "회색 대신 녹색, 완료의 느낌이니까"(위 칸의 초록 체크·테두리와 같은 계열) — 색만 바꾸고 누르면 다시 고를 수 있다
+        if (d.done) { b.classList.remove("ro-race-next"); b.style.cssText += ";border-radius:16px;border:2px solid #7be88f;background:linear-gradient(#49cf63,#2a9645);color:#f4fff5;clip-path:none;box-shadow:0 3px #17592a;text-shadow:0 1px 0 #1a6a30"; }
         b.onclick = d.fn;
         row.appendChild(b);
       });
@@ -3428,7 +3442,7 @@ mergeInto(LibraryManager.library, {
           "<span style='font-size:15px;font-weight:700;color:#bff5c8'>얼굴 사진을 넣었어요</span>";
         else box.innerHTML = "<svg width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='var(--ro-ui-edge,#C9963F)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'>" +
           "<rect x='6' y='16' width='52' height='38' rx='6'/><path d='M22 16 l5 -7 h10 l5 7'/><circle cx='32' cy='35' r='10'/></svg>";
-        buttons([{ text: "셀카 찍기", fn: shoot }, { text: "이미지 넣기", fn: pick }]);
+        buttons([{ text: "셀카 찍기", fn: shoot }, { text: "이미지 넣기", fn: pick, done: !!st.thumb }]);
       };
       c.card.appendChild(box); c.card.appendChild(err); c.card.appendChild(row);
       // 안심 안내(2026-11-05 사용자 "이미지 생성에만 사용되고 바로 삭제 처리됩니다") — 사진은 얼굴을 만드는 데만 쓰고, 얼굴을 고르면 서버에서 지운다.
