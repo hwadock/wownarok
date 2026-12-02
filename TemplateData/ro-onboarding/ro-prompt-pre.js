@@ -2919,7 +2919,7 @@ mergeInto(LibraryManager.library, {
       if (st.faceQueue) { st.faceQueue.cancel(); st.faceQueue = null; }
       st.faceQ = null;
       var controller = uploadAbort = new AbortController();
-      discardJob(st.job); st.job = ""; st.upErr = 0;
+      discardJob(st.job); st.job = ""; st.upErr = 0; st.devDay = "";
       var stale = function () { return epoch !== uploadEpoch || race !== st.race || detail !== st.detail || gender !== st.gender || acc !== st.acc.join(","); };
       var startUrl = "", sent = null, base = "";
       // 응답이 끝내 안 오면(터널 지연) 생성 화면에 갇히지 않게 60초에 끊는다(2026-11-06 감사 A16)
@@ -2936,6 +2936,11 @@ mergeInto(LibraryManager.library, {
         if (r.status === 503) return r.json().catch(function () { return {}; }).then(function (j) {   // 서버 a1e68559d: 503 {"error","reason":"credit"} = OpenAI·컴피 크레딧 모두 없음
           if (epoch === uploadEpoch) { st.upErr = 503; if (j && j.reason === "credit") st.credit = true; }
           throw new Error("start 503");
+        });
+        // 2026-12-02 사용자 '같은 브라우저 하루 2번' — 429 reason dev_day 면 서버 글('오늘은 이 기기에서 더 만들 수 없어요')을 기억해 아래 안내에 쓴다
+        if (r.status === 429) return r.json().catch(function () { return {}; }).then(function (j) {
+          if (epoch === uploadEpoch) { st.upErr = 429; if (j && j.reason === "dev_day") st.devDay = String(j.error || "오늘은 이 기기에서 더 만들 수 없어요"); }
+          throw new Error("start 429");
         });
         if (!r.ok) { if (epoch === uploadEpoch) st.upErr = r.status; throw new Error("start " + r.status); }
         return r.json().then(function (j) { return j && j.job || ""; });
@@ -3189,11 +3194,13 @@ mergeInto(LibraryManager.library, {
         .then(function (r) {
           // 429 = 줄 가득(20명) 또는 잠깐 넘친 질문(PC방처럼 한 주소에 여럿, 서버 3f84f2e45) — 처음 누른 것은 2초 뒤 한 번 더 물어 보고 그래도면 안내,
           //   대기·사진 단계에서 다시 서는 중(quiet)이면 5초 뒤 다시(안내 없이 — 예전엔 그대로 멈춰 대기 카드가 안 바뀌었다)
-          if (r.status === 429) {
+          if (r.status === 429) return r.json().catch(function () { return {}; }).then(function (j) {
+            // 같은 기기 하루 한도(서버 reason dev_day, 2026-12-02 사용자) — 기다려도 안 풀리니 다시 묻지 않고 그 글을 바로
+            if (j && j.reason === "dev_day") { st.devDay = String(j.error || "오늘은 이 기기에서 더 만들 수 없어요"); faceNote(st.devDay); return; }
             if (quiet) { setTimeout(function () { if (fq.waitCard || st.mode === "custom") faceEnter(true); }, 5000); return; }
             if (tries < 1) { setTimeout(function () { faceEnter(false, tries + 1); }, 2000); return; }
-            faceNote("지금 사람이 많아요 — 랜덤 캐릭터로 바로 시작하거나 잠시 뒤 다시 해 주세요"); return;
-          }
+            faceNote("지금 사람이 많아요 — 랜덤 캐릭터로 바로 시작하거나 잠시 뒤 다시 해 주세요");
+          });
           if (r.status === 503) { if (!quiet) faceNote("생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작해 주세요"); return; }
           if (!r.ok) { if (!quiet) showPhoto(); return; }   // 줄을 모르는 옛 얼굴 서버 — 예전처럼
           return r.json().then(function (j) {
@@ -3812,7 +3819,7 @@ mergeInto(LibraryManager.library, {
       var poll = function () {
         uploadPromise.then(function (job) {
           if (run !== progressRun) return;
-          if (!job) { result = { job: job, ok: [] }; if (loadUi) loadUi(0, st.upErr === 429 ? "요청이 많아요 · 잠시 후 다시 시도해 주세요" : st.upErr === 503 ? "생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작합니다" : "사진 전송 실패 · 사진을 다시 넣어 주세요"); finishGeneration(); return; }
+          if (!job) { result = { job: job, ok: [] }; if (loadUi) loadUi(0, st.upErr === 429 ? (st.devDay || "요청이 많아요 · 잠시 후 다시 시도해 주세요") : st.upErr === 503 ? "생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작합니다" : "사진 전송 실패 · 사진을 다시 넣어 주세요"); finishGeneration(); return; }
           if (!jobSeen) { jobSeen = true; progressStarted = Date.now(); }
           progressAbort = new AbortController();
           var timeout = setTimeout(function () { if (run === progressRun && progressAbort) progressAbort.abort(); }, 12000);
@@ -3899,7 +3906,7 @@ mergeInto(LibraryManager.library, {
 
     var fail = function () {
       if (st.credit) { creditNote(); useDefaultFace(); return; }   // 크레딧 부족(올릴 때 503 credit·만드는 도중 reason credit) = 안내 + 랜덤 캐릭터(2026-11-27 사용자)
-      if (st.upErr === 503) { useDefaultFace(); return; }   // 크레딧 소진·관리 툴 꺼짐 = 다시 해도 안 됨 → 바로 기본 얼굴로(2026-11-14 사용자 "막히면 자동으로 기본으로")
+      if (st.upErr === 503 || st.devDay) { useDefaultFace(); return; }   // + 같은 기기 하루 한도(2026-12-02) — 다시 해도 오늘은 안 됨   // 크레딧 소진·관리 툴 꺼짐 = 다시 해도 안 됨 → 바로 기본 얼굴로(2026-11-14 사용자 "막히면 자동으로 기본으로")
       st.photoFails = (st.photoFails || 0) + 1;
       if (st.photoFails >= 2) { useDefaultFace(); return; }   // 거듭 실패 = 기본 얼굴로 자동 진행(사용자 2026-11-10)
       clearFaceProgress();
