@@ -2704,7 +2704,7 @@ mergeInto(LibraryManager.library, {
     skipBtn.style.cssText = "position:absolute;top:max(16px,env(safe-area-inset-top));right:16px;z-index:4;font:inherit;font-size:15px;font-weight:700;padding:6px 4px;border:0;background:none;color:#fff1cd99;text-shadow:0 1px 4px #000;cursor:pointer;letter-spacing:.02em;opacity:0;transform:translateX(10px);pointer-events:none;transition:opacity .8s ease-out,transform .8s ease-out";
     col.appendChild(skipBtn);
     // 2026-12-02 사용자 "처음 생성하는 유저는 프롤로그 스킵을 10초 후에나 가능하게, 지금 5초인데 10초로" — 새 캐릭터 흐름(hold)은 10초, 메뉴의 다시 보기는 5초 그대로
-    setTimeout(function () { if (finished) return; skipBtn.style.opacity = "1"; skipBtn.style.transform = "none"; skipBtn.style.pointerEvents = ""; }, hold ? 10000 : 5000);
+    setTimeout(function () { if (finished) return; skipBtn.style.opacity = "1"; skipBtn.style.transform = "none"; skipBtn.style.pointerEvents = ""; }, hold ? 20000 : 5000);   // 2026-12-03 사용자 "프롤로그 스킵 버튼 20초 후에" — 새 캐릭터 흐름 10 → 20초
     skipBtn.onclick = function () { skipBtn.style.pointerEvents = "none"; finish(); };
     document.body.appendChild(root);
     requestAnimationFrame(function () { root.style.opacity = "1"; });
