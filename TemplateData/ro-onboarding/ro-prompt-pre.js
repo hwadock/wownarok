@@ -753,7 +753,7 @@ mergeInto(LibraryManager.library, {
     logo.appendChild(vsImg); logo.appendChild(topImg);
     // 글자 = 그림(2026-11-28 사용자 "터치 투 스크린 이미지로 판타지스럽게" — 시안 A 금속 글자, Concept/ui/touch_screen, 768x88). 그림이 안 오면 alt 글이 보인다
     var touch = document.createElement("img"); touch.alt = "TOUCH TO SCREEN"; touch.src = "TemplateData/ro-onboarding/touch_screen.webp";
-    touch.style.cssText = "width:min(72vw,384px);height:auto;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:900;font-size:18px;letter-spacing:.2em;color:#FFE7A0;opacity:0;pointer-events:none";
+    touch.style.cssText = "width:min(54vw,288px);height:auto;font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:900;font-size:18px;letter-spacing:.2em;color:#FFE7A0;opacity:0;pointer-events:none";
     if (!document.getElementById("ro-touch-style")) { var ts = document.createElement("style"); ts.id = "ro-touch-style"; ts.textContent = "@keyframes roTouchBlink{0%,100%{opacity:.4}50%{opacity:1}}"; document.head.appendChild(ts); }
     // 2026-11-28 사용자 "로고 뒤엔 원래 있던 배경 — 그 갈색 마름모 무늬" = 종족 카드 안쪽 바탕(갈색 + 가죽 마름모 무늬 ro-tex-leather, onboarding-fx.js 가 겹치기로 입힘). 암전(검정)에서 로고와 함께 밝아진다
     var bg = document.createElement("div"); bg.className = "ro-tex ro-tex-leather"; bg.style.cssText = "position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#71462c,#352014 80%);isolation:isolate;opacity:0;transition:opacity 1.4s ease;pointer-events:none";
