@@ -3492,12 +3492,14 @@ mergeInto(LibraryManager.library, {
       c.card.innerHTML = c.raceShell(7, "의상", "", 8);
       c.anim();
       var o = st.outfit || { file: null, memo: "" };
+      var rowBtns = null;   // 아래 버튼 줄 다시 그리기(넣으면 '이미지 넣기' 녹색)
       var box = document.createElement("div");
       box.style.cssText = "box-sizing:border-box;width:100%;height:clamp(110px,24vh,210px);border:3px solid #a76c3b;border-radius:18px;background:radial-gradient(ellipse,#4c2c1a,#28170f);box-shadow:inset 0 3px 8px #0006;" +
         "display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#EBDDBC;overflow:hidden;position:relative";
       var paint = function () {
         box.style.borderColor = o.file ? "#4fe36a" : ""; box.style.boxShadow = o.file ? "0 0 10px rgba(79,227,106,.45)" : "";
         if (voiceBtn) syncVoice();
+        if (rowBtns) rowBtns();
         box.innerHTML = o.file
           ? "<span style='display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#3fd65c;color:#fff;font-size:24px;font-weight:900'>&#10003;</span>" +
             "<span style='font-size:15px;font-weight:700;color:#bff5c8'>의상 사진을 넣었어요</span><span style='font-size:13px;opacity:.8'>아래 '보이스 생성'을 눌러 주세요 · 바꾸려면 다시 넣기</span>"
@@ -3514,8 +3516,12 @@ mergeInto(LibraryManager.library, {
       var row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px;margin-top:4px";   // 얼굴 사진 단계와 같은 줄
       // 2026-12-02 사용자 "글로 설명은 그냥 제거하자", "얼굴 생성처럼 두 개만", "얼굴 생성에 사용한 버튼 모양으로 같이" — 글 칸·글로 옷 만들기(otext)를 없애고
       //   버튼은 얼굴 단계의 photoBtnRow 그대로(사진 찍기 = 셀카 찍기와 같은 갈색, 이미지 넣기 = 주황)
-      photoBtnRow(c, row, [{ text: "사진 찍기", alt: true, fn: function () { saveResume(); (touch ? camIn : fileIn).click(); } },
-                           { text: "이미지 넣기", fn: function () { saveResume(); fileIn.click(); } }]);
+      //   2026-12-04 사용자 "의상 생성에서 이미지 넣었는데 녹색 버튼으로 안 바뀜" — 얼굴 단계처럼 넣으면 '이미지 넣기'를 녹색(done)으로: paint 가 줄을 다시 그린다
+      rowBtns = function () {
+        photoBtnRow(c, row, [{ text: "사진 찍기", alt: true, fn: function () { saveResume(); (touch ? camIn : fileIn).click(); } },
+                             { text: "이미지 넣기", fn: function () { saveResume(); fileIn.click(); }, done: !!o.file }]);
+      };
+      rowBtns();
       var go = function (useOutfit) {   // 얼굴 사진 + (의상) → 한 번에 생성 요청 → 녹음
         st.outfit = useOutfit && o.file ? { file: o.file, memo: "" } : null;
         if (!st.faceFile) { afterPhoto(); return; }
