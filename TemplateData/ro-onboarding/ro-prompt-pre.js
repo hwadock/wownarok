@@ -1532,7 +1532,7 @@ mergeInto(LibraryManager.library, {
     }
     var side = document.createElement("div");
     side.style.cssText = "text-align:left;color:#F3D5A0;font-size:clamp(12px,3.4vw,13.5px);font-size:3.2cqw;font-weight:700;line-height:1.5;word-break:keep-all";
-    side.innerHTML = "휴대폰 카메라로<br>찍으면 바로 열려요<br><span style='color:#FFD966'></span>";
+    side.innerHTML = "카메라로 찍어<br>모바일로 접속하세요<br><span style='color:#FFD966'></span>";
     side.lastChild.textContent = window.location.host + (window.location.pathname.length > 1 ? window.location.pathname.replace(/\/$/, "") : "");
     row.appendChild(side);
     gc.card.appendChild(row);
@@ -3354,95 +3354,19 @@ mergeInto(LibraryManager.library, {
         c.card.appendChild(i);
         return i;
       };
-      var fileIn = mkInput(false), camIn = mkInput(true);
+      var fileIn = mkInput(false);   // 셀카(카메라)는 뺐다 — 이미지 넣기만(2026-12-12 사용자 "셀카는 빼자, 거부감·법률 부담")
       var buttons = function (list) { photoBtnRow(c, row, list); };   // [{text, fn, ghost}] — 아래 줄 버튼을 갈아 끼운다(의상 단계와 같은 함수)
-      var noCam = function () { err.textContent = "카메라를 쓸 수 없습니다 — '이미지 넣기'를 눌러 주세요"; c.shake(); };
-      // 카메라 모드(2026-11-09 사용자 "사진 찍기 화면이 너무 작다, 얼굴 크기로") — 미리보기를 카드 폭을 꽉 채운 세로 3:4 로 키우고
-      //   버튼 줄 아래(안내·디테일·사진 없이 진행)는 잠깐 숨긴다. 낮은 화면은 화면 높이에 맞춰 줄어든다. idle 로 돌아오면 원래대로
-      var camMode = function (on) {
-        box.style.height = on ? "auto" : "clamp(110px,24vh,210px)";
-        box.style.aspectRatio = on ? "3/4" : "";
-        box.style.maxHeight = on ? "max(200px,min(330px,calc(100dvh - 380px)))" : "";
-        // 2026-11-09 사용자 "카메라 표시되는 크기도 좀 줄일까, 크니까 부담스럽더라" — 카드 폭을 꽉 채우지 않고 72% 가운데(높이 최대 330)
-        box.style.width = on ? "72%" : "100%";
-        box.style.margin = on ? "0 auto" : "";
-        for (var el = row.nextElementSibling; el; el = el.nextElementSibling) {
-          if (on) { if (el.style.display !== "none") { el.style.display = "none"; el.setAttribute("data-ro-cam-hide", "1"); } }
-          else if (el.getAttribute("data-ro-cam-hide")) { el.style.display = ""; el.removeAttribute("data-ro-cam-hide"); }
-        }
-      };
       var idle;
-      var shootPc = function () {
-        err.textContent = "";
-        camMode(true);
-        box.innerHTML = "<span style='font-size:14px;opacity:.7'>카메라를 켜는 중…</span>";
-        buttons([{ text: "취소", ghost: true, fn: function () { stopCam(); idle(); } }]);
-        saveResume();   // 아이폰은 카메라를 켠 채로도 이 탭을 새로 열 수 있다 — 사진첩과 같이 사진 단계로 돌아오게
-        // 해상도 960×720(얼굴 생성은 긴 쪽 1024 로 줄여 올리니 충분) — 1280 은 아이폰에서 메모리를 더 썼다
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } }, audio: false }).then(function (stream) {
-          if (!document.body.contains(box)) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }   // 그새 카드를 넘겼다
-          stopCam();
-          st.stream = stream;
-          var v = document.createElement("video");
-          v.autoplay = true; v.muted = true; v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.srcObject = stream;
-          var played = v.play && v.play(); if (played && played.catch) played.catch(function (e) { console.warn("[얼굴] 카메라 영상 재생 실패", e); });
-          v.style.cssText = "width:100%;height:100%;object-fit:cover;transform:scaleX(-1) scale(1.06);filter:blur(3px) brightness(1.06) contrast(0.9) saturate(0.95)";   // 블러 1.5 → 2(2026-11-10 사용자) → 3·확대 1.06(2026-11-11 사용자 "좀 더 올리자")   // 거울처럼 + 살짝 뿌옇게(2026-11-09 사용자 "카메라가 너무 또렷해 내 사진이 부담스럽다, 블러 살짝") — 미리보기만, 찍는 사진(drawImage)은 또렷하게. 1.03 배 = 흐린 가장자리가 틀 안에 안 보이게
-          box.innerHTML = ""; box.appendChild(v);
-          // 얼굴 맞춤 가이드(2026-11-10 사용자 시안 A) — 점선 얼굴선 + 눈썹·코·입 자리만 얇게. 미리보기 위 표시일 뿐 찍는 사진엔 안 들어간다
-          var guide = document.createElement("div");
-          guide.style.cssText = "position:absolute;inset:0;pointer-events:none";
-          guide.innerHTML = "<svg viewBox='0 0 300 400' preserveAspectRatio='xMidYMid slice' style='width:100%;height:100%'>" +
-            "<ellipse cx='150' cy='182' rx='80' ry='106' fill='none' stroke='#EBDDBC' stroke-opacity='.85' stroke-width='3' stroke-dasharray='10 8'/>" +
-            "<g fill='none' stroke='#EBDDBC' stroke-opacity='.8' stroke-width='3' stroke-linecap='round'>" +
-            "<path d='M106 168 q14 -9 28 0'/><path d='M166 168 q14 -9 28 0'/><path d='M150 186 v20 l-6 4'/><path d='M132 236 q18 10 36 0'/></g></svg>" +
-            "<div style='position:absolute;left:0;right:0;bottom:8px;text-align:center;font-size:13px;font-weight:700;color:#EBDDBC;text-shadow:0 1px 3px #000'>얼굴을 선 안에 맞춰 주세요</div>";
-          box.appendChild(guide);
-          buttons([
-            { text: "취소", ghost: true, fn: function () { stopCam(); idle(); } },
-            { text: "찍기", fn: function () {
-              if (!v.videoWidth) { err.textContent = "카메라를 준비하고 있어요 — 잠시 뒤 다시 눌러 주세요"; if (v.play) v.play().catch(function () {}); return; }   // 2026-11-10 아이폰 "셀카를 찍어도 안 넘어간다" — 예전엔 조용히 무시했다
-              var cv = document.createElement("canvas");
-              cv.width = v.videoWidth; cv.height = v.videoHeight;
-              cv.getContext("2d").drawImage(v, 0, 0);   // 올리는 사진은 뒤집지 않은 그대로
-              stopCam();
-              // 찍으면 바로 얼굴 만들기로 — 찍힌 사진을 보여 주는 확인 단계는 뺐다(2026-11-09 사용자 "찍힌 화면을 보여 주는 과정 빼자, 그냥 찍게 하고 찍은 이미지는 안 보여 준다, 즉시 만들어")
-              box.innerHTML = "<span style='font-size:15px;font-weight:700;color:var(--ro-ui-edge,#C9963F)'>찰칵! 얼굴을 만들러 갑니다</span>";
-              buttons([]);
-              var give = function (blob) {
-                if (!blob) {   // 아이폰에서 toBlob 이 빈손으로 올 때가 있다 — dataURL 로 대신 만든다
-                  try {
-                    var d = atob(cv.toDataURL("image/jpeg", 0.92).split(",")[1]), u = new Uint8Array(d.length);
-                    for (var k = 0; k < d.length; k++) u[k] = d.charCodeAt(k);
-                    blob = new Blob([u], { type: "image/jpeg" });
-                  } catch (e) { console.warn("[얼굴] 사진 만들기 실패", e); idle(); err.textContent = "사진을 만들지 못했어요 — '이미지 넣기'로 넣어 주세요"; return; }
-                }
-                var f = blob; try { f = new File([blob], "photo.jpg", { type: "image/jpeg" }); } catch (_) {}   // 옛 사파리는 File 생성자가 없다 — Blob 그대로
-                usePhoto(f);
-              };
-              try { cv.toBlob(give, "image/jpeg", 0.92); } catch (e) { give(null); }
-            } }
-          ]);
-        }, function (e) { console.warn("[얼굴] 카메라 실패", e); idle(); noCam(); });
-      };
-      var shoot = function () {
-        err.textContent = "";
-        // 셀카 넣기 = 휴대폰에서도 카드 안 카메라(앞 카메라 facingMode user)를 바로 켠다(2026-11-06 사용자 "셀카 누르면 셀카 카메라로 바로").
-        //   휴대폰 카메라 앱(capture=user)은 기종에 따라 뒤 카메라나 마지막에 쓴 카메라로 열렸다. 카메라를 못 쓰는 브라우저만 카메라 앱으로
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { shootPc(); return; }
-        if (touch) { saveResume(); camIn.click(); return; }
-        noCam();
-      };
       var pick = function () { err.textContent = ""; saveResume(); fileIn.click(); };
       idle = function () {
-        camMode(false);
         // 넣은 사진은 다시 보여 주지 않는다(2026-11-09 사용자 "찍은 이미지는 안 보여준다") — 넣었다는 표시만
         // 넣었으면 칸만 초록 테두리 + 초록 체크(2026-11-24·25 사용자 "도형으로, 녹색으로, 얌전하게" 시안 A) — 이제 넘어가지 않고 그대로 머문다(2026-11-27)
         box.style.borderColor = st.thumb ? "#4fe36a" : ""; box.style.boxShadow = st.thumb ? "0 0 10px rgba(79,227,106,.45)" : "";
         if (st.thumb) box.innerHTML = "<span style='display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#3fd65c;color:#fff;font-size:24px;font-weight:900'>&#10003;</span>" +
           "<span style='font-size:15px;font-weight:700;color:#bff5c8'>얼굴 사진을 넣었어요</span>";
         else box.innerHTML = "<svg width='64' height='64' viewBox='0 0 64 64' fill='none' stroke='var(--ro-ui-edge,#C9963F)' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'>" +
-          "<rect x='6' y='16' width='52' height='38' rx='6'/><path d='M22 16 l5 -7 h10 l5 7'/><circle cx='32' cy='35' r='10'/></svg>";
-        buttons([{ text: "셀카 찍기", fn: shoot }, { text: "이미지 넣기", fn: pick, done: !!st.thumb }]);
+          "<rect x='8' y='12' width='48' height='40' rx='6'/><circle cx='24' cy='26' r='5'/><path d='M8 46 l14 -13 l10 9 l8 -7 l16 13'/></svg>";
+        buttons([{ text: "이미지 넣기", fn: pick, done: !!st.thumb }]);
       };
       c.card.appendChild(box); c.card.appendChild(err); c.card.appendChild(row);
       // 안심 안내(2026-11-05 사용자 "이미지 생성에만 사용되고 바로 삭제 처리됩니다") — 사진은 얼굴을 만드는 데만 쓰고, 얼굴을 고르면 서버에서 지운다.
@@ -3471,7 +3395,7 @@ mergeInto(LibraryManager.library, {
       }
       idle();
       if (!st.started) {   // 사진을 넣기 전엔 숨겨 두고, 넣으면 그 자리에서 보인다(카드를 다시 그리지 않아 고른 꾸미기·스크롤이 그대로)
-        var next = c.mainBtn(st.mode === "custom" ? "의상 생성" : "다음");   // 2026-11-27 사용자 "보이스 생성 버튼이 아니라 의상 생성 버튼"
+        var next = c.mainBtn("다음");   // 의상 단계로 넘어가는 버튼 — '의상 생성'은 의상을 만드는 버튼으로 헷갈려 '다음'으로(2026-12-12 사용자, QA v0.1.343)
         next.onclick = function () { stopCam(); if (st.mode === "custom" && st.faceFile) showOutfit(); else afterPhoto(); };
         next.style.display = st.thumb ? "" : "none";
         boing(next);
@@ -3512,14 +3436,13 @@ mergeInto(LibraryManager.library, {
         i.onchange = function () { if (!i.isConnected) return; var f = i.files && i.files[0]; if (f) { clearResume(); o.file = f; o.memo = ""; st.outfit = o; paint(); if (voiceBtn.scrollIntoView) voiceBtn.scrollIntoView({ block: "nearest", behavior: "smooth" }); } };   // 넣어도 넘기지 않음 — '보이스 생성'을 눌러 녹음으로(2026-11-27 사용자 "의상 넣으면 바로 넘기지 말고")
         c.card.appendChild(i); return i;
       };
-      var fileIn = mk(false), camIn = mk(true);
+      var fileIn = mk(false);   // 사진 찍기(카메라)는 뺐다 — 이미지 넣기만(2026-12-12 사용자)
       var row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px;margin-top:4px";   // 얼굴 사진 단계와 같은 줄
       // 2026-12-02 사용자 "글로 설명은 그냥 제거하자", "얼굴 생성처럼 두 개만", "얼굴 생성에 사용한 버튼 모양으로 같이" — 글 칸·글로 옷 만들기(otext)를 없애고
       //   버튼은 얼굴 단계의 photoBtnRow 그대로(사진 찍기 = 셀카 찍기와 같은 갈색, 이미지 넣기 = 주황)
       //   2026-12-04 사용자 "의상 생성에서 이미지 넣었는데 녹색 버튼으로 안 바뀜" — 얼굴 단계처럼 넣으면 '이미지 넣기'를 녹색(done)으로: paint 가 줄을 다시 그린다
       rowBtns = function () {
-        photoBtnRow(c, row, [{ text: "사진 찍기", alt: true, fn: function () { saveResume(); (touch ? camIn : fileIn).click(); } },
-                             { text: "이미지 넣기", fn: function () { saveResume(); fileIn.click(); }, done: !!o.file }]);
+        photoBtnRow(c, row, [{ text: "이미지 넣기", fn: function () { saveResume(); fileIn.click(); }, done: !!o.file }]);
       };
       rowBtns();
       var go = function (useOutfit) {   // 얼굴 사진 + (의상) → 한 번에 생성 요청 → 녹음
