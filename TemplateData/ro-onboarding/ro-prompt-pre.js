@@ -1533,7 +1533,10 @@ mergeInto(LibraryManager.library, {
     var side = document.createElement("div");
     side.style.cssText = "text-align:left;color:#F3D5A0;font-size:clamp(12px,3.4vw,13.5px);font-size:3.2cqw;font-weight:700;line-height:1.5;word-break:keep-all";
     side.innerHTML = "카메라로 찍어<br>모바일로 접속하세요<br><span style='color:#FFD966'></span>";
-    side.lastChild.textContent = window.location.host + (window.location.pathname.length > 1 ? window.location.pathname.replace(/\/$/, "") : "");
+    // 주소는 낱말 중간에서 끊지 않는다 — '/' 뒤에서만 줄을 바꿀 수 있게(<wbr>), 끝의 index.html 은 빼고 보임(2026-12-13 358 QA 'ind ex.html')
+    var addr = window.location.host + window.location.pathname.replace(/index\.html$/, "").replace(/\/$/, ""), sp = side.lastChild;
+    sp.style.cssText = "color:#FFD966;word-break:normal;overflow-wrap:normal";
+    addr.split("/").forEach(function (part, i) { if (i > 0) { sp.appendChild(document.createTextNode("/")); sp.appendChild(document.createElement("wbr")); } sp.appendChild(document.createTextNode(part)); });
     row.appendChild(side);
     gc.card.appendChild(row);
     var note = document.createElement("div");
