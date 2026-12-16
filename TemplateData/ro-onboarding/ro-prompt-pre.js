@@ -1306,7 +1306,7 @@ mergeInto(LibraryManager.library, {
     c.namePin = function (defName, onDone, err) {
       var f = {};
       // 새 이름은 최대 6자(2026-11-16 사용자 — 만들기 화면과 같게, QA 새 유저 v152) — 로그인 칸은 예전에 만든 긴 이름 계정도 들어오게 12자까지 받는다
-      f.name = c.input("이름 (최대 6자)", function () { f.pin.focus(); });
+      f.name = c.input("이름", function () { f.pin.focus(); });   // '(최대 6자)' 뺌 — 로그인 칸은 옛 긴 이름 계정 때문에 12자까지 받아, 7자가 들어가 이름표와 어긋났다(QA 384, 2026-12-17)
       f.name.type = "text"; f.name.maxLength = 12;
       // 처음 들어와 게임이 임시로 붙인 "모험가123" 은 채우지 않는다 — 흐린 안내 글자만 보이고, 본명을 적도록 유도한다. 지난번에 쓴 이름은 그대로 채움
       f.name.value = (defName && !/^모험가[0-9]+$/.test(defName)) ? defName : "";
