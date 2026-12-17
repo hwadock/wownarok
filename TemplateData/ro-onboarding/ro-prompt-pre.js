@@ -226,7 +226,7 @@ mergeInto(LibraryManager.library, {
         inp.focus({ preventScroll: true });
       };
       send.onclick = doSend;
-      close.onclick = function () { window.__roChatHide(); };
+      close.onclick = function () { window.__roChatHide(); try { SendMessage("NetChat", "OnHtmlBarClosed", ""); } catch (_) {} };   // ESC 도 이 길 — 유니티가 키 가로채기를 다시 켠다(2026-12-17 QA 386 ⑤)
       inp.onkeydown = function (e) {
         e.stopPropagation();   // 입력 중 키가 게임 조작(WASD 등)으로 새지 않게
         // 빈 칸에서 엔터 = 채팅 닫기(2026-11-09 사용자 "엔터로 연 채팅창, 아무 입력 없이 다시 엔터면 닫히게") — 게임 쪽 창도 같이 닫는다
@@ -4246,6 +4246,19 @@ mergeInto(LibraryManager.library, {
     var buf = _malloc(size);
     stringToUTF8(v, buf, size);
     return buf;
+  },
+  // 큰 지도·퀘스트 목록을 닫을 때 키보드를 게임으로(NetChat.KeysBackToGame, 2026-12-17 QA 386 ⑤) — 채팅 입력줄이 떠 있거나 다른 입력칸에 치는 중이면 0(그대로),
+  //   아니면 버튼 등에 남은 포커스를 풀고 게임 캔버스에 포커스를 준 뒤 1(유니티가 키 가로채기를 켠다)
+  RoGameKeysBack: function () {
+    var bar = document.getElementById("ro-chat-bar");
+    if (bar && bar.style.display !== "none") return 0;
+    try {
+      var c = (typeof Module !== "undefined" && Module.canvas) || document.getElementById("unity-canvas") || document.querySelector("canvas"), a = document.activeElement;
+      if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") && a.offsetParent !== null) return 0;
+      if (a && a !== c && a !== document.body && a.blur) a.blur();
+      if (c && c.focus) c.focus({ preventScroll: true });
+    } catch (_) {}
+    return 1;
   },
   // 채팅창을 닫으면 입력줄도 숨긴다(ChatView 닫기 → NetChat.CloseInput)
   RoChatClose: function () {
