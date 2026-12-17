@@ -231,7 +231,7 @@ mergeInto(LibraryManager.library, {
         e.stopPropagation();   // 입력 중 키가 게임 조작(WASD 등)으로 새지 않게
         // 빈 칸에서 엔터 = 채팅 닫기(2026-11-09 사용자 "엔터로 연 채팅창, 아무 입력 없이 다시 엔터면 닫히게") — 게임 쪽 창도 같이 닫는다
         if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!inp.value.trim().length) { window.__roChatHide(); SendMessage("NetChat", "OnHtmlClose", ""); } else doSend(); }
-        else if (e.key === "Escape") close.onclick();
+        else if (e.key === "Escape") { close.onclick(); try { SendMessage("NetChat", "OnHtmlClose", ""); } catch (_) {} }   // ESC 한 번 = 입력줄 + 채팅 판까지 닫기(2026-12-17 QA 387, ✕ 는 입력줄만)
       };
       inp.onkeyup = function (e) { e.stopPropagation(); };
       inp.onkeypress = function (e) { e.stopPropagation(); };   // 글자 입력도 게임으로 새지 않게(PC 에서 영어·숫자가 막혔다)
