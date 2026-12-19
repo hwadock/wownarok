@@ -1997,6 +1997,14 @@ mergeInto(LibraryManager.library, {
     clr.onclick = function () { f.name.value = ""; saveName(); syncClr(); if (err.textContent) err.textContent = ""; f.name.focus(); };
     f.name.oninput = function () { saveName(); syncClr(); if (err.textContent) err.textContent = ""; };
     nameBox.appendChild(clr); syncClr();
+    // 미리 채워진 이름 칸을 누르면 글 전체를 골라 새로 치면 바뀌게(QA 392 — 남은 이름 뒤에 덧붙어 "QAflow4QAflow4" 같은 없는 이름으로 가입 단계까지 갔다).
+    //   칸에 들어올 때(focus) 고르고, 누름으로 들어왔으면 커서가 고른 것을 풀어 버리니 바로 뒤 click 에서 한 번 더. 한 글자라도 고쳐 쳤으면 보통 칸처럼 둔다
+    var nameTyped = false, nameSelArm = false;
+    var selName = function () { if (!nameTyped && f.name.value) setTimeout(function () { try { f.name.select(); } catch (_) {} }, 0); };
+    f.name.addEventListener("focus", function () { nameSelArm = true; selName(); });
+    f.name.addEventListener("click", function () { if (nameSelArm) { nameSelArm = false; selName(); } });
+    var nameInput = f.name.oninput;
+    f.name.oninput = function () { nameTyped = true; nameInput(); };
     var rememberedLine = document.createElement("div");
     rememberedLine.textContent = remembered ? "이전에 사용한 이름이에요" : "이름은 다음 접속 때 기억해 둘게요";
     rememberedLine.style.cssText = "color:#e7c99d;font-size:12px;margin:7px 2px 0";
@@ -4225,7 +4233,21 @@ mergeInto(LibraryManager.library, {
       c.card.appendChild(c.stepBack(backToLogin));   // 뒤로가기 = 로그인 카드(비번을 다시 넣는다)
       setTimeout(function () { inp.focus({ preventScroll: true }); }, 60);
     };
-    if (pin0) showPin(); else showRace();
+    // 없는 이름 확인(QA 392) — 로그인 카드에서 비번 8자리를 넣자마자 곧장 가입 단계로 넘어가, 이름을 잘못 친 사람도 새 계정을 만들 뻔했다.
+    //   먼저 "그런 이름의 계정이 없어요 — 새로 만들까요?"를 묻고, '새 계정 만들기'를 눌러야 비번 확인(또는 종족)으로. 단계 수(steps)에는 넣지 않는다(위 숫자 줄 숨김)
+    var askNew = function () {
+      var nm = (window.__roSttAuth && window.__roSttAuth.n) || "";
+      nm = nm.replace(/[&<>"']/g, function (ch) { return "&#" + ch.charCodeAt(0) + ";"; });
+      c.wrap.classList.remove("ro-race-wide");
+      c.card.innerHTML = c.raceShell(steps + 1, "계정을 찾을 수 없어요", (nm ? "'" + nm + "' 이름의 계정이 없습니다." : "그런 이름의 계정이 없습니다.") + "<br>새로 만들까요?", steps);
+      c.anim();
+      var make = c.mainBtn("새 계정 만들기"); make.classList.add("ro-race-next"); make.style.marginTop = "6px";
+      make.onclick = function () { if (pin0) showPin(); else showRace(); };
+      c.card.appendChild(make);
+      var back = c.stepBack(backToLogin); back.textContent = "이름 다시 넣기";   // 로그인 카드로(이름 칸을 누르면 글 전체가 골라져 새로 칠 수 있다)
+      c.card.appendChild(back);
+    };
+    askNew();
   },
 
   // 열린 입력줄의 안내 글만 바꾼다 — 채팅 탭(전체·개발)을 바꿨을 때(2026-11-17 QA v0.1.146 '개발 탭 안내 글이 남음'). 닫혀 있으면 아무것도 안 함
