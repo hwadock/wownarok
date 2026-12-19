@@ -2843,7 +2843,7 @@ mergeInto(LibraryManager.library, {
   // 로그인 유지 선택(로그인 카드 체크 칸, 기본 켬) — 새로 시작도 같은 값을 OnHtmlNewStart keep 으로 보낸다(2026-11-12 서버 세션 규격)
   $RoKeepPref: function () { try { return localStorage.getItem("ro_remember_pref") === "0" ? 0 : 1; } catch (_) { return 1; } },
 
-  $RoNewFlow: function (defName, resume) {
+  $RoNewFlow: function (defName, resume, loginPin) {   // loginPin = 로그인 카드에서 넣고 온 비번(없는 이름 → 새 계정 만들기) — 4단계 첫 칸에 채우고 둘째 칸은 비워 한 번 더 받는다
     // 프롤로그 소리 미리 깨우기 — 새로 시작 흐름의 아무 누름 안에서 배경음·나레이션 요소를 소리 없이 한 번 재생했다 멈춰 둔다(아이폰 자동 재생 막힘 피하기, 안 되면 프롤로그의 '소리 켜기' 버튼이 그대로 남음)
     if (!window.__roAudioPrime) {
       var PR = window.__roAudioPrime = { bgm: new Audio(), voice: new Audio() };
@@ -2866,7 +2866,7 @@ mergeInto(LibraryManager.library, {
     }
     var entry = RoEntryUI().ensure();
     entry.cancel();
-    var st = { name: defName || "", pin: "", gender: 0, race: null, detail: 0, acc: [], noPhoto: false, photoNotice: "", job: "", up: null, base: null, sent: false, thumb: null, voiceRec: null, started: false, newStart: null, voice: null, voiceUploads: 0, prologueStop: null };   // started = 사진 단계를 마침(OnHtmlNewStart 보냄·보내는 중 = newStart), voice = 녹음 목소리 작업 상태 / voiceRec = 미리 녹음한 목소리 작업({job,uploads}) / "" 건너뜀 / null 아직
+    var st = { name: defName || "", pin: loginPin || "", pinAsk: !!loginPin, gender: 0, race: null, detail: 0, acc: [], noPhoto: false, photoNotice: "", job: "", up: null, base: null, sent: false, thumb: null, voiceRec: null, started: false, newStart: null, voice: null, voiceUploads: 0, prologueStop: null };   // started = 사진 단계를 마침(OnHtmlNewStart 보냄·보내는 중 = newStart), voice = 녹음 목소리 작업 상태 / voiceRec = 미리 녹음한 목소리 작업({job,uploads}) / "" 건너뜀 / null 아직
     // 아이폰 사파리는 사진첩·카메라 앱을 여는 동안 메모리가 큰 이 탭을 새로 열 때가 있다(2026-11-10 아이폰 사용자 "사진 보관함에서 넣으면 처음으로").
     //   열기 직전에 지금까지 고른 것을 이 탭(sessionStorage)에만 적어 두고, 새로 열리면 로그인 카드 대신 사진 단계로 바로 돌아온다(RoLoginOpen). 사진이 들어오면 지운다
     var saveResume = function () {
@@ -3540,7 +3540,7 @@ mergeInto(LibraryManager.library, {
         if (!/^[0-9]{8}$/.test(inp2.value)) { err.textContent = "아래 칸에 같은 비밀번호를 한 번 더 넣어 주세요"; c.shake(); inp2.focus(); return; }
         if (inp.value !== inp2.value) { inp2.value = ""; paintPin2.hide(); err.textContent = "서로 달라요 — 아래 칸을 다시 넣어 주세요"; c.shake(); inp2.focus(); return; }
         if (st.race !== 0 && st.race !== 1) { showRace(); return; }
-        st.pin = inp.value; inp.blur(); inp2.blur();
+        st.pin = inp.value; st.pinAsk = false; inp.blur(); inp2.blur();
         askFace();   // 2026-11-10 비번 다음 = 사진(얼굴 생성은 사진을 넣는 순간 시작) → 2026-11-11 그 앞에 '내 얼굴로 만들까요?' 물음
       };
       var pinInput = function (label, aria, onEnter) {
@@ -3555,7 +3555,7 @@ mergeInto(LibraryManager.library, {
       inp.value = st.pin;
       paintPin = c.pinBoxes(inp, 64);
       inp2 = pinInput("한 번 더 입력", "비밀번호 확인 숫자 8자리", go);
-      inp2.value = st.pin;
+      inp2.value = st.pinAsk ? "" : st.pin;   // 로그인 카드에서 온 비번은 아직 한 번만 넣었다 — 두 번째는 직접
       paintPin2 = c.pinBoxes(inp2, 64);
       // 2026-12-01 사용자 "쓸데없는 설명들 모두 제거" — 비번 아래 '꼭 기억해 주세요' 줄은 뺐다(그 줄이 주던 아래 간격만 남김)
       var pinGap = document.createElement("div"); pinGap.style.height = "12px"; c.card.appendChild(pinGap);
@@ -4164,90 +4164,29 @@ mergeInto(LibraryManager.library, {
     } else showRace();
   },
 
-  // 새 캐릭터 카드 — 없는 이름으로 로그인하면 서버가 띄운다. 종족 → 성별(지금 접속 카드의 두 단계 그대로).
-  //   '모험 시작' = OnHtmlGender → OnHtmlRace → OnHtmlNewChar(""), 처음 단계에서 뒤로 = OnHtmlNewCharBack("")(로그인 카드로)
-  RoNewCharOpen__deps: ["$RoCard", "$RoEntryUI"],
-  RoNewCharOpen: function (defRace, defGender) {
+  // 없는 이름으로 로그인하면 서버가 띄운다 — '새 계정 만들기'를 누르면 신규 유저와 같은 8단계 생성 길(RoNewFlow)로, 이름·비번은 이어 준다.
+  //   2026-12-19 사용자 결정(QA 393) — 예전엔 비번 확인 → 종족 → 성별 3단계뿐이라 얼굴·의상·보이스를 못 골랐다
+  RoNewCharOpen__deps: ["$RoCard", "$RoNewFlow", "$RoEntryUI"],
+  RoNewCharOpen: function () {
     RoEntryUI().cancel();
+    var au = window.__roSttAuth || {}, name = au.n || "", pin = au.p || "";
     // 새 계정 비밀번호는 숫자 8자리만(2026-11-23) — 로그인 카드에 없는 이름 + 예전 4자리를 넣고 왔으면 만들지 않고 로그인 카드로 돌려보내 8자리를 다시 받는다(서버는 4자리 새 계정을 거절한다)
-    var auP = (window.__roSttAuth && window.__roSttAuth.p) || "";
-    if (auP && !/^[0-9]{8}$/.test(auP)) {
+    if (pin && !/^[0-9]{8}$/.test(pin)) {
       window.__roLoginNote = "새 계정 비밀번호는 숫자 8자리예요";
       setTimeout(function () { SendMessage("NetSession", "OnHtmlNewCharBack", ""); }, 0);   // C# 호출 안에서 바로 되부르지 않게 한 박자 뒤
       return;
     }
-    var race = defRace === 1 ? 1 : 0;
-    var gender = defGender === 1 ? 1 : 0;
-    var c = RoCard(2);
-    var showGender, showRace, showPin;
-    var pin0 = window.__roSttAuth && /^[0-9]{8}$/.test(window.__roSttAuth.p || "") ? window.__roSttAuth.p : "";   // 로그인 카드에서 넣은 비번(없으면 확인 단계 없이)
-    var steps = pin0 ? 3 : 2;
-    var backToLogin = function () { c.wrap.remove(); RoEntryUI().cancel(); SendMessage("NetSession", "OnHtmlNewCharBack", ""); };
-    showGender = function () {
-      c.wrap.classList.remove("ro-race-card");
-      c.card.innerHTML = c.raceShell(steps, "성별 선택", "", steps); c.wrap.classList.add("ro-race-wide");   // 이 흐름은 (비번 확인 →) 종족 → 성별(QA B10)
-      c.anim();
-      c.card.appendChild(c.genderTiles(function () { return gender; }, function (v) { gender = v; }, race === 1));
-      var next = c.mainBtn("모험 시작"); next.classList.add("ro-race-next");   // 진행 버튼 = 주황(2026-12-01 사용자 "다음으로 가는 버튼은 주황색으로 다 통일")
-      next.onclick = function () {
-        c.wrap.remove(); RoEntryUI().busy("캐릭터를 준비하고 있습니다");
-        SendMessage("NetSession", "OnHtmlGender", String(gender));
-        SendMessage("NetSession", "OnHtmlRace", String(race));
-        SendMessage("NetSession", "OnHtmlNewChar", "");
-      };
-      c.card.appendChild(next); c.card.appendChild(c.stepBack(showRace));   // 뒤로가기 = 종족
-      c.padTo(next);
-    };
-    showRace = function () {
-      RoEntryUI().setRacePreview(false);
-      SendMessage("NetSession", "OnHtmlRacePreviewReset", "");
-      c.card.innerHTML = c.raceShell(steps - 1, null, null, steps); c.wrap.classList.add("ro-race-wide");
-      c.anim();
-      c.card.appendChild(c.racePop());   // 현재 인구수 띠(숫자 없으면 숨김)
-      c.card.appendChild(c.raceTiles(function () { return race; }, function (v) { race = v; document.documentElement.dataset.roUiRace = v === 1 ? "orc" : "human"; RoEntryUI().setRacePreview(false); SendMessage("NetSession", "OnHtmlRace", String(v)); go.disabled = false; }));
-      var go = c.mainBtn("결정"); go.classList.add("ro-race-next");
-      go.disabled = race !== 0 && race !== 1; go.onclick = function () { c.raceH = c.card.offsetHeight; c.wrap.classList.remove("ro-race-card"); showGender(); };   // 이전 종족이 골라진 채 뜨므로 켜 둔다(QA B9 — 늘 꺼 두면 '다음'이 무반응)
-      go.style.marginTop = "6px"; c.card.appendChild(go);
-      c.card.appendChild(c.stepBack(pin0 ? showPin : backToLogin));   // 뒤로가기 = 비번 확인(있으면) / 로그인 카드
-    };
-    // 비밀번호 확인(2026-11-19 사용자 "새 계정이 생기는 모든 길에서 두 번 묻는다") — 로그인 카드에 넣은 비번(__roSttAuth, 메모리)과 같아야 다음으로.
-    //   다르면 만들지 않고 다시 묻는다. 처음 넣은 비번이 틀렸다고 느끼면 '← 로그인으로'에서 다시 넣는다
-    showPin = function () {
-      c.wrap.classList.remove("ro-race-wide");
-      c.card.innerHTML = c.raceShell(1, "비밀번호 확인", "", steps);
-      c.anim();
-      var err = c.errLine(), inp, paint;
-      var go = function () {
-        if (!/^[0-9]{8}$/.test(inp.value)) { err.textContent = "비밀번호는 숫자 8자리예요"; c.shake(); inp.focus(); return; }
-        if (inp.value !== pin0) { err.textContent = "처음 넣은 비밀번호와 달라요 · 다시 넣어 주세요"; c.shake(); inp.value = ""; paint(); inp.focus(); return; }
-        inp.blur(); showRace();
-      };
-      inp = c.input("비밀번호 확인 · 한 번 더", go);
-      inp.type = "password"; inp.maxLength = 8; inp.setAttribute("inputmode", "numeric"); inp.setAttribute("pattern", "[0-9]*"); inp.setAttribute("enterkeyhint", "next");
-      inp.autocomplete = "one-time-code"; inp.setAttribute("aria-label", "비밀번호 확인 숫자 8자리");
-      paint = c.pinBoxes(inp, 72);
-      inp.oninput = function () { var v = inp.value.replace(/[^0-9]/g, "").slice(0, 8); if (v !== inp.value) inp.value = v; paint(); if (err.textContent) err.textContent = ""; if (inp.value.length === 8) go(); };
-      c.card.appendChild(err);
-      var next = c.mainBtn("다음"); next.classList.add("ro-race-next"); next.style.marginTop = "6px"; next.onclick = go;
-      c.card.appendChild(next);
-      c.card.appendChild(c.stepBack(backToLogin));   // 뒤로가기 = 로그인 카드(비번을 다시 넣는다)
-      setTimeout(function () { inp.focus({ preventScroll: true }); }, 60);
-    };
-    // 없는 이름 확인(QA 392) — 로그인 카드에서 비번 8자리를 넣자마자 곧장 가입 단계로 넘어가, 이름을 잘못 친 사람도 새 계정을 만들 뻔했다.
-    //   먼저 "그런 이름의 계정이 없어요 — 새로 만들까요?"를 묻고, '새 계정 만들기'를 눌러야 비번 확인(또는 종족)으로. 단계 수(steps)에는 넣지 않는다(위 숫자 줄 숨김)
-    var askNew = function () {
-      var nm = (window.__roSttAuth && window.__roSttAuth.n) || "";
-      nm = nm.replace(/[&<>"']/g, function (ch) { return "&#" + ch.charCodeAt(0) + ";"; });
-      c.wrap.classList.remove("ro-race-wide");
-      c.card.innerHTML = c.raceShell(steps + 1, "계정을 찾을 수 없어요", (nm ? "'" + nm + "' 이름의 계정이 없습니다." : "그런 이름의 계정이 없습니다.") + "<br>새로 만들까요?", steps);
-      c.anim();
-      var make = c.mainBtn("새 계정 만들기"); make.classList.add("ro-race-next"); make.style.marginTop = "6px";
-      make.onclick = function () { if (pin0) showPin(); else showRace(); };
-      c.card.appendChild(make);
-      var back = c.stepBack(backToLogin); back.textContent = "이름 다시 넣기";   // 로그인 카드로(이름 칸을 누르면 글 전체가 골라져 새로 칠 수 있다)
-      c.card.appendChild(back);
-    };
-    askNew();
+    // 없는 이름 확인(QA 392) — 이름을 잘못 친 사람이 새 계정을 만들지 않게 먼저 묻는다. 단계 수에는 넣지 않는다(9 > 8 이면 위 숫자 줄 숨김)
+    var c = RoCard(8);
+    var nm = name.replace(/[&<>"']/g, function (ch) { return "&#" + ch.charCodeAt(0) + ";"; });
+    c.card.innerHTML = c.raceShell(9, "계정을 찾을 수 없어요", (nm ? "'" + nm + "' 이름의 계정이 없습니다." : "그런 이름의 계정이 없습니다.") + "<br>새로 만들까요?", 8);
+    c.anim();
+    var make = c.mainBtn("새 계정 만들기"); make.classList.add("ro-race-next"); make.style.marginTop = "6px";
+    make.onclick = function () { RoNewFlow(name, null, pin); };
+    c.card.appendChild(make);
+    var back = c.stepBack(function () { c.wrap.remove(); RoEntryUI().cancel(); SendMessage("NetSession", "OnHtmlNewCharBack", ""); });
+    back.textContent = "이름 다시 넣기";   // 로그인 카드로(이름 칸을 누르면 글 전체가 골라져 새로 칠 수 있다)
+    c.card.appendChild(back);
   },
 
   // 열린 입력줄의 안내 글만 바꾼다 — 채팅 탭(전체·개발)을 바꿨을 때(2026-11-17 QA v0.1.146 '개발 탭 안내 글이 남음'). 닫혀 있으면 아무것도 안 함
