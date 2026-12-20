@@ -648,7 +648,7 @@ mergeInto(LibraryManager.library, {
     //   단계마다 오류를 따로 잡고 덮개는 늘 지운다. 오류는 콘솔과 ?entrydiag 에 남긴다(웹 세션)
     ui.readyErr = function (where, e) { var m = where + ": " + (e && e.message ? e.message : String(e)); window.__roReadyErr = m; try { console.error("[입장] 정리 오류 " + m); } catch (_) {} };
     ui.ready = function () {
-      window.__roInWorld = 1;
+      window.__roInWorld = 1; window.__roNameUnknown = null;
       try { ui.progress(-1); } catch (e) { ui.readyErr("progress", e); }
       try { if (window.RoOnboardingFx) window.RoOnboardingFx.stop(); } catch (e) { ui.readyErr("fx", e); }
       try { ui.cancel(); } catch (e) { ui.readyErr("cancel", e); }
@@ -2006,7 +2006,7 @@ mergeInto(LibraryManager.library, {
     var nameInput = f.name.oninput;
     f.name.oninput = function () { nameTyped = true; nameInput(); };
     var rememberedLine = document.createElement("div");
-    rememberedLine.textContent = remembered ? "이전에 사용한 이름이에요" : "이름은 다음 접속 때 기억해 둘게요";
+    rememberedLine.textContent = remembered && f.name.value !== window.__roNameUnknown ? "이전에 사용한 이름이에요" : "이름은 다음 접속 때 기억해 둘게요";   // __roNameUnknown = 서버가 방금 없는 계정이라 한 이름(QA 400)
     rememberedLine.style.cssText = "color:#e7c99d;font-size:12px;margin:7px 2px 0";
     nameBox.after(rememberedLine);
     c.card.appendChild(err);
@@ -3610,7 +3610,7 @@ mergeInto(LibraryManager.library, {
     var voiceBack = function () {
       st.started = false; st.newStart = null;
       st.keepAfter = false; clearResume();   // 사진 단계로 되돌아감 — 사진 단계 뒤 기록은 지운다(사진을 다시 고르면 고르기 기록이 새로 적힘)
-      if (st.up || st.thumb) showPhoto(); else if (svcOff.face) showPin(); else askFace();   // 얼굴 만들기를 꺼 두면 물음 카드가 없으니 비밀번호로
+      if (st.up || st.thumb || (st.mode === "custom" && fq.pass)) showPhoto(); else if (svcOff.face) showPin(); else askFace();   // 얼굴 만들기를 꺼 두면 물음 카드가 없으니 비밀번호로. 사진 없이 온 나만의 캐릭터도 입장권이 남아 있으면 6 얼굴 사진으로(QA 400)
     };
     var askVoice = function () {
       if (svcOff.voice) {   // 목소리 만들기 꺼짐 = '기본 목소리로'를 누른 것과 같은 길(카드를 띄우지 않음)
@@ -4170,6 +4170,7 @@ mergeInto(LibraryManager.library, {
   RoNewCharOpen: function () {
     RoEntryUI().cancel();
     var au = window.__roSttAuth || {}, name = au.n || "", pin = au.p || "";
+    window.__roNameUnknown = name;   // 로그인 카드로 돌아갔을 때 '이전에 사용한 이름'이라 하지 않게 — 월드에 들어가면 지운다
     // 새 계정 비밀번호는 숫자 8자리만(2026-11-23) — 로그인 카드에 없는 이름 + 예전 4자리를 넣고 왔으면 만들지 않고 로그인 카드로 돌려보내 8자리를 다시 받는다(서버는 4자리 새 계정을 거절한다)
     if (pin && !/^[0-9]{8}$/.test(pin)) {
       window.__roLoginNote = "새 계정 비밀번호는 숫자 8자리예요";
