@@ -1352,9 +1352,26 @@ mergeInto(LibraryManager.library, {
     c.card.appendChild(retry);
   },
 
+  // 새 캐릭터 첫 접속을 서버가 바빠 거절해 다시 접속하는 동안 — 로딩 화면을 새로 띄운다('다시 시도' 버튼 45초 시계도 처음부터). 안내 카드에서 누른 것이면 카드가 도는 고리를 보인다
+  RoNewCharRetry__deps: ["$RoEntryUI"],
+  RoNewCharRetry: function () {
+    if (!document.getElementById("ro-name-card")) RoEntryUI().busy("서버가 바빠 다시 접속하고 있습니다");
+  },
+  // 화면 위 가운데 안내 6초 — 새 캐릭터 크레딧 안내(creditNote)와 같은 모양, 로딩 덮개 위에도 보인다. 누름은 받지 않는다
+  RoTopNote: function (titlePtr, subPtr) {
+    var old = document.getElementById("ro-top-note"); if (old) old.remove();
+    var n = document.createElement("div"); n.id = "ro-top-note"; n.setAttribute("role", "status");
+    n.style.cssText = "position:fixed;left:50%;top:14%;transform:translateX(-50%);z-index:2147483001;width:min(86vw,380px);box-sizing:border-box;padding:12px 16px;pointer-events:none;" +
+      "border:3px solid #C9963F;border-radius:16px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 10px 30px #000a;font-size:15px;font-weight:800;line-height:1.5;word-break:keep-all;transition:opacity .4s";
+    n.textContent = UTF8ToString(titlePtr);
+    var s = document.createElement("div"); s.style.cssText = "font-size:13px;font-weight:600;opacity:.85"; s.textContent = UTF8ToString(subPtr); n.appendChild(s);
+    document.body.appendChild(n);
+    setTimeout(function () { n.style.opacity = "0"; setTimeout(function () { n.remove(); }, 450); }, 6000);
+  },
+
   RoConnectionUnavailable__deps: ["$RoCard", "$RoEntryUI", "RoReload", "$RoMaintCard"],
   RoConnectionUnavailable: function (messagePtr, updateRequired) {
-    if (updateRequired !== 1 && updateRequired !== 2 && updateRequired !== 3) {
+    if (updateRequired !== 1 && updateRequired !== 2 && updateRequired !== 3 && updateRequired !== 4) {
       // 서버를 내렸을 때(서버 PC 도 안 닿음 — 갈래 2 는 아래 평범한 카드) — 글자뿐인 카드 대신 포링 점검 카드(2026-11-09 사용자). 다시 접속은 카드 아래 버튼
       var m = RoMaintCard("잠시 후 다시 접속해 주세요", "", true);   // 예고 없이 서버가 꺼짐 = 긴급 점검 그림
       m.c.card.setAttribute("role", "alert");
@@ -1372,7 +1389,7 @@ mergeInto(LibraryManager.library, {
       m.c.wrap.appendChild(again);
       return;
     }
-    if (updateRequired === 2 || updateRequired === 3) {   // 3 = 다른 곳에서 같은 계정으로 접속해 밀려남(2026-11-20) — 같은 카드, 버튼은 새로고침
+    if (updateRequired === 2 || updateRequired === 3 || updateRequired === 4) {   // 4 = 새 캐릭터 첫 접속을 서버가 바빠 못 받음(고른 것·얼굴은 그대로, QA 452), 3 = 다른 곳에서 같은 계정으로 접속해 밀려남(2026-11-20) — 같은 카드, 버튼은 새로고침
       // 내 연결만 끊김 — 점검 카드와 같은 두루마리 그림 카드(2026-11-11 사용자 시안 A '끊어진 밧줄다리', Concept/ui/disconnect/).
       //   그림 disconnect_bg.jpg 는 점검 그림과 같은 2:3·두루마리 배치이지만 아래 둥근 고리 자리 대신 금테 알약 모양 버튼 자리(가로 33.5~65.6%, 세로 78.7~83%)가 있다.
       //   글 칸 = 왼 11.5%·위 40.5%·폭 77%(버튼 자리 위까지). 누르면 카드는 그대로 두고 제목 '다시 잇는 중' + 버튼 자리에 도는 고리·'접속 중입니다'.
@@ -1385,7 +1402,7 @@ mergeInto(LibraryManager.library, {
       if (dc.rim.lastChild && dc.rim.lastChild !== dc.card) dc.rim.removeChild(dc.rim.lastChild);   // 점검 카드의 둥근 로딩 고리(이 그림엔 고리 자리가 없다)
       dc.card.style.left = "11.5%"; dc.card.style.top = "40.5%"; dc.card.style.width = "77%"; dc.card.style.height = "37.2%";
       var title = dc.card.querySelector("h1");
-      title.textContent = updateRequired === 3 ? "다른 곳에서 접속했습니다" : "연결이 끊겼습니다"; title.style.color = "#FFD966";
+      title.textContent = updateRequired === 3 ? "다른 곳에서 접속했습니다" : updateRequired === 4 ? "서버가 바쁩니다" : "연결이 끊겼습니다"; title.style.color = "#FFD966";
       // 글 칸이 버튼 자리(77.66%) 바로 위까지라 제목 두 줄 + 본문 세 줄이면 버튼이 마지막 줄을 덮었다(QA v0.1.182) — 칸을 버튼 위 2% 에서 끝내고 글을 한 단계 작게·줄 간격 좁게
       dc.card.style.height = "35%"; dc.card.style.overflow = "hidden";
       title.style.fontSize = "clamp(20px,6.4vw,30px)"; title.style.lineHeight = "1.2";
@@ -4024,7 +4041,7 @@ mergeInto(LibraryManager.library, {
       up.then(function (job) {
         if (run !== autoRun) return;
         if (!job) { autoFail(); return; }
-        var t0 = Date.now(), errors = 0;
+        var t0 = Date.now(), errors = 0, errAt = 0;
         var poll = function () {
           if (run !== autoRun) return;
           var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 12000);
@@ -4043,7 +4060,9 @@ mergeInto(LibraryManager.library, {
             }).catch(function (e) {
               clearTimeout(to);
               if (run !== autoRun) return;
-              if (++errors > 15) { console.warn("[얼굴] 진행 확인 실패", e); autoFail(); return; }
+              // 얼굴 서버에 닿지 못함 — 16번 또는 40초(4번 넘게) 내리 실패하면 그만 기다린다. 응답이 아예 없으면 한 번에 12초씩 걸려 3분을 넘겼다(QA 452)
+              if (!errors++) errAt = Date.now();
+              if (errors > 15 || errors >= 4 && Date.now() - errAt > 40000) { console.warn("[얼굴] 진행 확인 실패", e); st.faceDown = true; autoFail(); return; }
               setTimeout(poll, 2000);
             });
         };
@@ -4078,8 +4097,9 @@ mergeInto(LibraryManager.library, {
       var box = document.createElement("div"); box.id = "ro-late-face";
       box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483000;width:min(86vw,360px);box-sizing:border-box;padding:18px 18px 16px;" +
         "border:3px solid #C9963F;border-radius:18px;background:radial-gradient(ellipse at top,#71462c,#352014 80%);color:#fff1cd;text-align:center;box-shadow:0 12px 36px #000a;font-family:inherit";
-      box.innerHTML = "<div style='font-size:19px;font-weight:900;margin-bottom:6px'>얼굴 만들기에 실패했어요</div>" +
-        "<div style='font-size:13px;opacity:.85;line-height:1.5;margin-bottom:12px'>기본 얼굴로 계속하거나, 얼굴이 정면으로 잘 보이는 사진으로 다시 해 볼 수 있어요</div>";
+      var down = st.faceDown; st.faceDown = false;   // 사진 탓이 아니라 얼굴 서버에 닿지 못함
+      box.innerHTML = "<div style='font-size:19px;font-weight:900;margin-bottom:6px'>" + (down ? "얼굴 서버에 연결되지 않아요" : "얼굴 만들기에 실패했어요") + "</div>" +
+        "<div style='font-size:13px;opacity:.85;line-height:1.5;margin-bottom:12px'>" + (down ? "기본 얼굴로 시작합니다. 잠시 뒤 사진으로 다시 해 볼 수도 있어요" : "기본 얼굴로 계속하거나, 얼굴이 정면으로 잘 보이는 사진으로 다시 해 볼 수 있어요") + "</div>";
       var btn = function (label, main) {
         var b = document.createElement("button"); b.type = "button"; b.textContent = label;
         b.style.cssText = "display:block;width:100%;margin-top:8px;padding:12px 10px;font:inherit;font-size:17px;font-weight:900;border-radius:14px;cursor:pointer;" +
