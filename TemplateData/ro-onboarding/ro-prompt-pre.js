@@ -3748,9 +3748,9 @@ mergeInto(LibraryManager.library, {
         panel.querySelector("[role=progressbar]").setAttribute("aria-valuenow", lastPct);
         panel.querySelector("#ro-face-percent").textContent = lastPct + "%";
         panel.querySelector("#ro-face-title").textContent = lastPct >= 100 ? "얼굴 완성" : "얼굴 생성 중";
-        if (txt) { var note = panel.querySelector("#ro-load-txt"), bad = /실패|못했|많아요|다시 확인/.test(txt); note.hidden = !bad; if (bad) note.textContent = txt; }
+        if (txt) { var note = panel.querySelector("#ro-load-txt"), bad = /실패|못했|많아요|다시 확인|연결되지/.test(txt); note.hidden = !bad; if (bad) note.textContent = txt; }
         mini.querySelector("#ro-face-mini-fill").style.width = lastPct + "%";
-        mini.querySelector("#ro-face-mini-txt").textContent = txt && /실패|못했|많아요/.test(txt) ? txt : lastPct >= 100 ? "얼굴 완성" : "얼굴 생성 중 " + lastPct + "%";
+        mini.querySelector("#ro-face-mini-txt").textContent = txt && /실패|못했|많아요|연결되지/.test(txt) ? txt : lastPct >= 100 ? "얼굴 완성" : "얼굴 생성 중 " + lastPct + "%";
       };
     };
     var finishGeneration = function () {
@@ -3795,7 +3795,7 @@ mergeInto(LibraryManager.library, {
           }).catch(function () {
             clearTimeout(timeout);
             if (run !== progressRun) return;
-            if (++errors > 15) { result = { job: job, ok: [] }; if (loadUi) loadUi(lastPct, "진행 상황을 확인하지 못했습니다. 사진을 다시 넣어 주세요"); finishGeneration(); return; }
+            if (++errors > 15) { result = { job: job, ok: [], down: true }; if (loadUi) loadUi(lastPct, "얼굴 서버에 연결되지 않아요 · 들어가면서 다시 확인합니다"); finishGeneration(); return; }   // 사진 탓이 아니다(2027-01-02 QA 454) — 접속하면 autoFace 가 다시 묻는다
             if (loadUi) loadUi(lastPct, "진행 상황을 다시 확인하는 중…");
             progressTimer = setTimeout(poll, 2000);
           });
@@ -3863,8 +3863,10 @@ mergeInto(LibraryManager.library, {
       st.photoFails = (st.photoFails || 0) + 1;
       if (st.photoFails >= 2) { useDefaultFace(); return; }   // 거듭 실패 = 기본 얼굴로 자동 진행(사용자 2026-11-10)
       clearFaceProgress();
+      var down = result && result.down;
       c = RoCard(0);
-      c.card.innerHTML = c.head(0, "얼굴 만들기에 실패했어요", "기본 얼굴로 시작할 수 있어요 · 다른 사진으로 다시 해 봐도 돼요(얼굴이 정면으로 잘 보이는 사진이 좋아요)");
+      c.card.innerHTML = down ? c.head(0, "얼굴 서버에 연결되지 않아요", "기본 얼굴로 시작할 수 있어요 · 잠시 뒤 사진으로 다시 해 볼 수도 있어요")
+        : c.head(0, "얼굴 만들기에 실패했어요", "기본 얼굴로 시작할 수 있어요 · 다른 사진으로 다시 해 봐도 돼요(얼굴이 정면으로 잘 보이는 사진이 좋아요)");
       c.shake();
       var basic = c.mainBtn("기본 얼굴로 시작");
       basic.onclick = function () { useDefaultFace(); };
