@@ -539,8 +539,8 @@ mergeInto(LibraryManager.library, {
     };
     ui.hideBusy = function () { if (ui.busyPanel) ui.busyPanel.remove(); ui.busyPanel = null; };
     // 로딩 화면(2026-11-11 사용자 "다시 깔끔하게 — 빈 화면에 '로딩' 이라고 써 있고, 가방 멘 포링이 뽀잉뽀잉") — 덮개 바탕 그대로, 가운데 포링이 제자리에서 통통(0.7초, 착지 납작·뜰 때 길쭉·그림자 커졌다 작아짐) + '로딩' 과 점 세 개.
-    //   title 은 화면에 안 쓰고 읽기 프로그램용 aria-label 로만. 카드가 떠 있는 채로 부르면 카드 아래에 작게(카드와 안 겹치게). 그림 = Assets/_RO/Net/WebUI/loading_poring.webp(WebGLNoUnityLogo 가 복사)
-    ui.busy = function (title) {
+    //   title 은 화면에 안 쓰고 읽기 프로그램용 aria-label 로만(show 면 포링 아래 글로도 보인다 — 바빠서 다시 접속 중). 카드가 떠 있는 채로 부르면 카드 아래에 작게(카드와 안 겹치게). 그림 = Assets/_RO/Net/WebUI/loading_poring.webp(WebGLNoUnityLogo 가 복사)
+    ui.busy = function (title, show) {
       ui.ensure(); ui.hideBusy();
       if (!document.getElementById("ro-entry-spin-style")) {
         var style = document.createElement("style"); style.id = "ro-entry-spin-style";
@@ -569,11 +569,11 @@ mergeInto(LibraryManager.library, {
       hop.style.cssText = "position:absolute;left:0;bottom:" + Math.round(pw * 0.05) + "px;width:100%;height:auto;display:block";
       stage.appendChild(shd); stage.appendChild(hop);
       var label = document.createElement("div"); label.setAttribute("aria-hidden", "true");
-      label.style.cssText = "font-size:" + (small ? 16 : 20) + "px;font-weight:400;letter-spacing:1px;text-shadow:0 2px 0 #0008;max-width:92vw;text-align:center";
+      label.style.cssText = "font-size:" + (small || show ? 16 : 20) + "px;font-weight:400;letter-spacing:1px;text-shadow:0 2px 0 #0008;max-width:92vw;text-align:center";
       var loreT = document.createTextNode(""); label.appendChild(loreT);   // 'Loading' → 세계관 문구(돌아감)
       for (var i = 0; i < 3; i++) { var d = document.createElement("span"); d.className = "dot"; d.textContent = "."; label.appendChild(d); }
       panel.appendChild(stage); panel.appendChild(label); ui.root.appendChild(panel);
-      RoLore().bind(loreT);
+      if (show) loreT.nodeValue = title; else RoLore().bind(loreT);
       if (ui.prog) ui.progress(ui.prog.p, ui.prog.label);   // 받는 중에 로딩 화면이 새로 뜨면 막대를 이 화면으로 옮긴다
       // 너무 오래 걸리면 빠져나갈 길(2026-11-11 사용자 아이폰 v.0.079 "'접속 중입니다'만 뜨고 안 들어감, 새 버전 받으란 화면도 없음") —
       //   월드 열기·접속이 멈춰도 이 화면엔 끝이 없었다. 45초가 지나도 같은 판이면 '다시 시도' 버튼: 주소에 새 값을 붙여(?r=) index.html·옛 캐시까지 새로 받는다
@@ -1352,10 +1352,12 @@ mergeInto(LibraryManager.library, {
     c.card.appendChild(retry);
   },
 
-  // 새 캐릭터 첫 접속을 서버가 바빠 거절해 다시 접속하는 동안 — 로딩 화면을 새로 띄운다('다시 시도' 버튼 45초 시계도 처음부터). 안내 카드에서 누른 것이면 카드가 도는 고리를 보인다
+  // 새 캐릭터 첫 접속을 서버가 바빠 거절해 다시 접속하는 동안 — 로딩 화면을 새로 띄운다('다시 시도' 버튼 45초 시계도 처음부터). 안내 카드에서 누른 것이면 카드가 도는 고리를 보인다. wait 0 = 붙었다 — 평소 로딩 글로 돌아간다
   RoNewCharRetry__deps: ["$RoEntryUI"],
-  RoNewCharRetry: function () {
-    if (!document.getElementById("ro-name-card")) RoEntryUI().busy("서버가 바빠 다시 접속하고 있습니다");
+  RoNewCharRetry: function (wait) {
+    var ui = RoEntryUI();
+    if (!wait && !(ui.busyPanel && ui.busyPanel.isConnected)) return;   // 로딩 화면이 이미 걷혔으면 새로 띄우지 않는다
+    if (!document.getElementById("ro-name-card")) ui.busy(wait ? "서버가 바빠 다시 접속하고 있습니다" : "접속 중입니다", !!wait);
   },
   // 화면 위 가운데 안내 6초 — 새 캐릭터 크레딧 안내(creditNote)와 같은 모양, 로딩 덮개 위에도 보인다. 누름은 받지 않는다
   RoTopNote: function (titlePtr, subPtr) {
@@ -2959,7 +2961,7 @@ mergeInto(LibraryManager.library, {
       if (st.faceQueue) { st.faceQueue.cancel(); st.faceQueue = null; }
       st.faceQ = null;
       var controller = uploadAbort = new AbortController();
-      discardJob(st.job); st.job = ""; st.upErr = 0; st.devDay = "";
+      discardJob(st.job); st.job = ""; st.upErr = 0; st.upDown = false; st.devDay = "";
       var stale = function () { return epoch !== uploadEpoch || race !== st.race || detail !== st.detail || gender !== st.gender || acc !== st.acc.join(","); };
       var startUrl = "", sent = null, base = "";
       // 응답이 끝내 안 오면(터널 지연) 생성 화면에 갇히지 않게 60초에 끊는다(2026-11-06 감사 A16)
@@ -3027,7 +3029,9 @@ mergeInto(LibraryManager.library, {
         job = job || "";
         if (stale()) { discardJob(job); return ""; }
         st.job = job; saveAfter(); return job;   // 사진 단계 뒤 기록에 작업 번호를 적어 둔다(탭이 새로 열리면 이 번호로 이어 받음)
-      }).catch(function (e) { if (epoch === uploadEpoch) { console.warn("[얼굴] 올리기 실패", e); st.job = ""; st.faceQ = null; } return ""; });
+      }).catch(function (e) { if (epoch === uploadEpoch) { console.warn("[얼굴] 올리기 실패", e); st.job = ""; st.faceQ = null;
+        st.upDown = !base || !!startUrl && (!st.upErr || st.upErr === 502 || st.upErr > 503); }   // 사진 탓이 아니라 얼굴 서버에 닿지 못함(주소를 못 받음·보내다 끊김·통로 오류, QA 455)
+      return ""; });
     };
 
     var c = RoCard(5);
@@ -3772,7 +3776,7 @@ mergeInto(LibraryManager.library, {
       var poll = function () {
         uploadPromise.then(function (job) {
           if (run !== progressRun) return;
-          if (!job) { result = { job: job, ok: [] }; if (loadUi) loadUi(0, st.upErr === 429 ? (st.devDay || "요청이 많아요 · 잠시 후 다시 시도해 주세요") : st.upErr === 503 ? "생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작합니다" : "사진 전송 실패 · 사진을 다시 넣어 주세요"); finishGeneration(); return; }
+          if (!job) { result = { job: job, ok: [], down: st.upDown }; if (loadUi) loadUi(0, st.upDown ? "얼굴 서버에 연결되지 않아요 · 들어간 뒤 다시 해 볼 수 있어요" : st.upErr === 429 ? (st.devDay || "요청이 많아요 · 잠시 후 다시 시도해 주세요") : st.upErr === 503 ? "생성 불가(크레딧 부족) · 랜덤 캐릭터로 시작합니다" : "사진 전송 실패 · 사진을 다시 넣어 주세요"); finishGeneration(); return; }
           if (!jobSeen) { jobSeen = true; progressStarted = Date.now(); }
           progressAbort = new AbortController();
           var timeout = setTimeout(function () { if (run === progressRun && progressAbort) progressAbort.abort(); }, 12000);
@@ -4042,7 +4046,7 @@ mergeInto(LibraryManager.library, {
       if (!up) { autoFail(); return; }
       up.then(function (job) {
         if (run !== autoRun) return;
-        if (!job) { autoFail(); return; }
+        if (!job) { st.faceDown = st.upDown; autoFail(); return; }
         var t0 = Date.now(), errors = 0, errAt = 0;
         var poll = function () {
           if (run !== autoRun) return;
